@@ -43,7 +43,7 @@ export function CandleModal() {
     setBlown(true);
     sfx.blow();
     sfx.confetti();
-    if (soundOn) music.play(0);
+    if (soundOn) music.playBirthday();
     blowCandles();
   };
 

@@ -7,6 +7,7 @@ import { HeartPixelIcon } from './PixelIcons';
 
 export function IntroModal() {
   const step = useGame((s) => s.step);
+  const completed = useGame((s) => s.completed);
   const soundOn = useGame((s) => s.soundOn);
   const start = useGame((s) => s.start);
 
@@ -15,8 +16,11 @@ export function IntroModal() {
     setSfxEnabled(soundOn);
     sfx.chime();
     if (soundOn) {
-      const defaultIdx = music.songs[0]?.src ? 0 : Math.min(1, Math.max(0, music.songs.length - 1));
-      music.play(defaultIdx);
+      if (completed && music.songs.some((s) => Boolean(s.src))) {
+        music.playFeatured();
+      } else {
+        music.playGarden();
+      }
     }
     start();
   };

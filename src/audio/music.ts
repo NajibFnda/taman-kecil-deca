@@ -403,6 +403,24 @@ class MusicManager {
     else this.play();
   }
 
+  /** Putar lagu latar santai "Sore di Taman" (8-bit). */
+  playGarden() {
+    const idx = this.songs.findIndex((s) => !s.src && s.synth === 'garden');
+    this.play(idx >= 0 ? idx : 0);
+  }
+
+  /** Putar lagu "Selamat Ulang Tahun" (8-bit) saat tiup lilin. */
+  playBirthday() {
+    const idx = this.songs.findIndex((s) => !s.src && s.synth === 'birthday');
+    this.play(idx >= 0 ? idx : 0);
+  }
+
+  /** Putar lagu khusus (MP3/berlirik seperti Panasea) jika tersedia. */
+  playFeatured() {
+    const idx = this.songs.findIndex((s) => Boolean(s.src));
+    if (idx >= 0) this.play(idx);
+  }
+
   next() {
     this.play((this.state.index + 1) % this.songs.length);
   }
