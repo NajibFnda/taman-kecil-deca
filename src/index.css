@@ -1,0 +1,311 @@
+@import "tailwindcss";
+
+/*
+ * Palet Taman Kecil:
+ * - ink #2b2118: garis & teks utama (kontras tinggi di atas gading)
+ * - parchment #faf6ee / #ede3ce: kartu perkamen berbingkai ganda
+ * - terracotta #b5452f / #8f3322: aksi utama hangat & judul aksen
+ * - crimson #b83240: tombol tutup kotak retro [X]
+ * - sage #3f5e36 / #5c7e50: status selesai
+ * - gold #e8b04a: aksen tunggal momen penting (kunci, lilin, tab aktif, progres)
+ */
+@theme {
+  --color-ink: #2b2118;
+  --color-ink-soft: #5a4636;
+  --color-parchment: #faf6ee;
+  --color-parchment-deep: #ede3ce;
+  --color-terracotta: #b5452f;
+  --color-terracotta-dark: #8f3322;
+  --color-crimson: #b83240;
+  --color-crimson-dark: #932330;
+  --color-sage: #5c7e50;
+  --color-sage-dark: #3f5e36;
+  --color-sage-light: #a9c49a;
+  --color-gold: #e8b04a;
+  --color-pink: #f4b8c1;
+  --color-night: #17141f;
+
+  --font-pixel: "Press Start 2P", "Silkscreen", monospace;
+  --font-silk: "Silkscreen", "Press Start 2P", monospace;
+  --font-vt: "VT323", "Silkscreen", monospace;
+  --font-read: "Plus Jakarta Sans", system-ui, sans-serif;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+    margin: 0;
+    overflow: hidden;
+    background: #231a15;
+    color: var(--color-ink);
+    font-family: var(--font-read);
+    -webkit-tap-highlight-color: transparent;
+    overscroll-behavior: none;
+  }
+
+  button,
+  [role="button"],
+  [role="tab"],
+  a[href],
+  summary,
+  select,
+  label[for],
+  input[type="range"],
+  input[type="checkbox"],
+  input[type="radio"] {
+    cursor: pointer;
+  }
+
+  button:disabled,
+  [aria-disabled="true"] {
+    cursor: not-allowed;
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--color-gold);
+    outline-offset: 2px;
+  }
+
+  canvas.pixelated,
+  img.pixelated {
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+  }
+}
+
+@layer components {
+  /* Kartu perkamen gading berbingkai ganda: motif identitas seluruh antarmuka. */
+  .pixel-panel {
+    background: var(--color-parchment);
+    border: 2.5px solid var(--color-ink);
+    box-shadow: inset 0 0 0 4px #ece2cc, 4px 4px 0 var(--color-ink);
+    border-radius: 3px;
+  }
+
+  .pixel-close-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    background: var(--color-crimson);
+    color: #ffffff;
+    border: 2.5px solid var(--color-ink);
+    box-shadow: 2px 2px 0 var(--color-ink);
+    border-radius: 2px;
+    font-family: var(--font-pixel);
+    font-size: 0.72rem;
+    transition: transform 80ms steps(2), background-color 120ms;
+    user-select: none;
+  }
+  .pixel-close-btn:hover {
+    background: var(--color-crimson-dark);
+    transform: translate(-1px, -1px);
+    box-shadow: 3px 3px 0 var(--color-ink);
+  }
+  .pixel-close-btn:active {
+    transform: translate(2px, 2px);
+    box-shadow: 0 0 0 var(--color-ink);
+  }
+
+  .pixel-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 44px;
+    padding: 0.55rem 1rem;
+    font-family: var(--font-pixel);
+    font-size: 0.66rem;
+    line-height: 1.5;
+    color: var(--color-ink);
+    background: var(--color-parchment);
+    border: 2.5px solid var(--color-ink);
+    box-shadow: inset 0 0 0 2px var(--color-parchment-deep), 3px 3px 0 var(--color-ink);
+    border-radius: 2px;
+    transition: transform 80ms steps(2), box-shadow 80ms steps(2), background-color 120ms;
+    user-select: none;
+  }
+  .pixel-btn:hover:not(:disabled) {
+    background: #fffdf7;
+    transform: translate(-1px, -1px);
+    box-shadow: inset 0 0 0 2px #f4ead4, 4px 4px 0 var(--color-ink);
+  }
+  .pixel-btn:active:not(:disabled) {
+    transform: translate(2px, 2px);
+    box-shadow: inset 0 0 0 2px var(--color-parchment-deep), 0 0 0 var(--color-ink);
+  }
+  .pixel-btn:disabled {
+    opacity: 0.52;
+    box-shadow: none;
+  }
+  .pixel-btn.primary {
+    background: var(--color-terracotta);
+    color: #fff8ec;
+    box-shadow: inset 0 0 0 2px rgba(255, 248, 236, 0.18), 3px 3px 0 var(--color-ink);
+  }
+  .pixel-btn.primary:hover:not(:disabled) {
+    background: var(--color-terracotta-dark);
+  }
+  .pixel-btn.gold {
+    background: var(--color-gold);
+    box-shadow: inset 0 0 0 2px rgba(255, 250, 235, 0.35), 3px 3px 0 var(--color-ink);
+  }
+  .pixel-btn.gold:hover:not(:disabled) {
+    background: #f0bf62;
+  }
+  .pixel-btn.ghost {
+    background: transparent;
+    border-color: transparent;
+    box-shadow: none;
+  }
+  .pixel-btn.ghost:hover:not(:disabled) {
+    background: rgba(43, 33, 24, 0.08);
+    box-shadow: none;
+    transform: none;
+  }
+
+  .pixel-icon-btn {
+    width: 44px;
+    height: 44px;
+    padding: 0;
+  }
+
+  .paper-lines {
+    background-color: #fdf9ef;
+    background-image: repeating-linear-gradient(
+      to bottom,
+      transparent 0,
+      transparent 31px,
+      rgba(181, 69, 47, 0.13) 31px,
+      rgba(181, 69, 47, 0.13) 32px
+    );
+  }
+
+  /* Latar desktop padang rumput piksel untuk Retro Laptop OS (terinspirasi frame_04/05). */
+  .meadow-wallpaper {
+    background:
+      radial-gradient(circle at 14% 86%, #fff5b8 0 3px, transparent 3.5px),
+      radial-gradient(circle at 28% 92%, #f7b8c6 0 3px, transparent 3.5px),
+      radial-gradient(circle at 74% 88%, #fff8ec 0 3px, transparent 3.5px),
+      radial-gradient(circle at 86% 94%, #c6b8f7 0 3px, transparent 3.5px),
+      linear-gradient(
+        to bottom,
+        #3f8fd6 0%,
+        #6eb9eb 42%,
+        #9fd6f5 62%,
+        #53a84a 62.5%,
+        #3d8c39 100%
+      );
+  }
+
+  .scroll-pixel {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-ink) transparent;
+  }
+}
+
+@keyframes bob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+@keyframes flicker {
+  0%,
+  100% {
+    transform: scaleY(1) translateX(0);
+    opacity: 1;
+  }
+  33% {
+    transform: scaleY(1.14) translateX(-0.5px);
+    opacity: 0.92;
+  }
+  66% {
+    transform: scaleY(0.92) translateX(0.5px);
+    opacity: 1;
+  }
+}
+@keyframes rise {
+  from {
+    transform: translateY(0) scale(1);
+    opacity: 0.72;
+  }
+  to {
+    transform: translateY(-56px) scale(2.1);
+    opacity: 0;
+  }
+}
+@keyframes pop-in {
+  from {
+    transform: translateY(8px) scale(0.98);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes twinkle {
+  0%,
+  100% {
+    opacity: 0.25;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+@keyframes eq-dance {
+  0%,
+  100% {
+    transform: scaleY(0.32);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+.anim-bob {
+  animation: bob 1.2s steps(4) infinite;
+}
+.anim-pop {
+  animation: pop-in 200ms ease-out both;
+}
+.anim-flicker {
+  animation: flicker 0.5s steps(3) infinite;
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+}
+.anim-spin {
+  animation: spin 2.4s linear infinite;
+}
+.anim-twinkle {
+  animation: twinkle 2.2s steps(4) infinite;
+}
+.anim-eq {
+  animation: eq-dance 0.65s steps(4) infinite;
+  transform-origin: bottom;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .anim-bob,
+  .anim-pop,
+  .anim-spin,
+  .anim-twinkle,
+  .anim-eq {
+    animation: none !important;
+  }
+  .anim-flicker {
+    animation-duration: 2s;
+  }
+}

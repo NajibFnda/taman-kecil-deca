@@ -1,0 +1,462 @@
+/**
+ * giftConfig.ts
+ * Semua teks, surat, dialog, foto, video, dan lagu ada di file ini.
+ * Ubah isinya, simpan, dan halaman akan memuat ulang sendiri saat `npm run dev`.
+ *
+ * Foto: taruh file di folder `public/photos/` lalu isi `src: '/photos/nama-file.jpg'`.
+ * Video: taruh file MP4 di folder `public/videos/` lalu isi `src: '/videos/nama-file.mp4'`, `type: 'video'`, dan opsional `poster`.
+ * Musik: taruh file di `public/music/` lalu isi `src: '/music/nama-file.mp3'`.
+ * Kalau `src` dikosongkan, aplikasi memakai gambar/musik contoh buatan kode.
+ */
+
+export type SynthTrack = 'birthday' | 'garden' | 'lullaby';
+
+export interface Photo {
+  /** Kosongkan untuk memakai ilustrasi contoh. Mendukung gambar (.jpg/.png/.webp) dan video (.mp4/.webm/.mov). */
+  src?: string;
+  /** Opsional: 'image' atau 'video' (otomatis terdeteksi dari ekstensi file jika dikosongkan). */
+  type?: 'image' | 'video';
+  /** Opsional: gambar pratinjau (poster) untuk video di daftar thumbnail. */
+  poster?: string;
+  title?: string;
+  caption?: string;
+}
+
+export interface PrivateGiftOverrides {
+  whatsappNumber?: string;
+  birthdayLetter?: {
+    title?: string;
+    opening?: string;
+    paragraphs?: string[];
+    closing?: string;
+    signature?: string;
+  };
+  photos?: Photo[];
+}
+
+export interface Song {
+  title: string;
+  artist: string;
+  /** URL file audio. Kalau kosong atau gagal dimuat, dipakai lagu synth 8-bit. */
+  src?: string;
+  synth: SynthTrack;
+}
+
+export interface RiverCatch {
+  id: string;
+  name: string;
+  kind: 'fish' | 'lotus' | 'star' | 'duck';
+  color: string;
+  accent: string;
+  note: string;
+}
+
+export interface CharacterPalette {
+  skin: string;
+  hair: string;
+  hairShade: string;
+  shirt: string;
+  shirtShade: string;
+  pants: string;
+  pantsShade?: string;
+  shoes: string;
+  shoesShade?: string;
+  /** 'hijab' untuk perempuan berhijab, 'long' rambut panjang, 'short' rambut pendek, 'bun' sanggul. */
+  hairStyle: 'hijab' | 'long' | 'short' | 'bun';
+  /** Gaya potongan baju & celana (opsional). */
+  oversizedTop?: boolean;
+  wideLegPants?: boolean;
+  /** Warna tas selempang kecil di pinggang (opsional). */
+  bagColor?: string;
+  accessory?: 'bow' | 'cap' | 'none';
+  accessoryColor?: string;
+}
+
+const RECIPIENT = 'Deca';
+const SENDER = 'Nanda';
+
+/**
+ * Opsional: jika file lokal `src/config/privateConfig.ts` ada (diabaikan oleh .gitignore),
+ * data pribadi seperti nomor WA, surat, dan foto/video asli otomatis dipakai di sini.
+ */
+const privateModules = import.meta.glob<{ privateGiftOverrides?: PrivateGiftOverrides }>(
+  './privateConfig.ts',
+  { eager: true },
+);
+const priv = privateModules['./privateConfig.ts']?.privateGiftOverrides;
+
+export const giftConfig = {
+  recipientName: RECIPIENT,
+  senderName: SENDER,
+  occasion: 'Selamat Ulang Tahun',
+  siteTitle: `Taman Kecil untuk ${RECIPIENT}`,
+  gardenName: 'Taman Kecil',
+
+  intro: {
+    title: 'Taman Kecil',
+    greeting: `Hai ${RECIPIENT}. Aku bikin taman kecil ini cuma buat kamu. Jalan-jalan pelan aja, ada beberapa hal yang aku sembunyiin di sini.`,
+    signature: `dari ${SENDER}`,
+    startLabel: 'Mulai Petualangan',
+    continueLabel: 'Lanjutkan Petualangan',
+  },
+
+  /** Surat pendek di kotak surat (Bab 1). */
+  clueLetter: {
+    title: 'Sepucuk Petunjuk',
+    paragraphs: [
+      `Selamat ulang tahun, ${RECIPIENT}.`,
+      'Aku nitip sesuatu di rumah ujung jalan. Ikutin jalan bunga, seberangi jembatan kecil, terus naik tangga besar.',
+      'Jangan buru-buru. Tamannya juga pengen dikenalin.',
+    ],
+    signature: `${SENDER}`,
+    buttonLabel: 'Simpan Petunjuk',
+  },
+
+  lockedDoor: {
+    title: 'Terkunci.',
+    text: 'Sepertinya kamu membutuhkan sebuah kunci.',
+    buttonLabel: 'Lihat Petunjuk',
+  },
+
+  keyFound: {
+    title: 'Kunci rumah ditemukan!',
+    text: 'Terselip di antara apel dan jeruk, ada kunci kuningan kecil dengan pita merah.',
+    buttonLabel: 'Simpan kunci dan kembali',
+  },
+
+  /** Judul & petunjuk tiap bab di Quest Tracker (pojok kiri atas). */
+  quests: [
+    { title: 'Baca Petunjuk Awal', hint: 'Cari kotak surat bertanda seru di dekat tempatmu berdiri.' },
+    { title: 'Rumah di Ujung Jalan', hint: 'Ikuti jalan bunga, seberangi jembatan, lalu naik tangga ke pintu rumah.' },
+    { title: 'Cari Kunci Rumah', hint: 'Kunci rumah jatuh atau dititipkan di gerai buah dekat jembatan.' },
+    { title: 'Kembali ke Rumah', hint: 'Kuncinya sudah di saku. Buka pintu rumah di atas tangga.' },
+    { title: `Temui ${SENDER}`, hint: `Ada yang menunggumu di ruang tamu. Sapa ${SENDER}.` },
+    { title: 'Buat Harapan', hint: 'Pejamkan mata, buat harapan, lalu tiup lilinnya.' },
+    { title: 'Jelajahi Bebas', hint: 'Coba laptop di meja, mesin arcade, dan sudut foto di taman.' },
+  ],
+
+  vendor: {
+    name: 'Bu Sari',
+    linesBeforeKey: [
+      'Selamat datang di gerai buah! Apelnya baru dipetik tadi pagi.',
+      'Kamu nyari sesuatu? Hmm, coba lihat keranjang buah itu deh. Tadi ada yang nitip barang kecil di situ.',
+    ],
+    linesDefault: [
+      'Buahnya manis-manis hari ini, kayak senyum kamu.',
+      `Oh iya, selamat ulang tahun ya, ${RECIPIENT}!`,
+    ],
+    linesEarly: [
+      'Halo! Mau beli buah? Jalan-jalan dulu juga boleh kok.',
+      'Kalau bingung, coba baca kotak surat di taman bawah.',
+    ],
+  },
+
+  /** Dialog dengan pengirim di ruang tamu (Bab 5). */
+  meetDialogue: [
+    `Akhirnya kamu sampai juga, ${RECIPIENT}.`,
+    'Aku udah nunggu dari tadi, tehnya sampai hampir dingin.',
+    'Sebelum yang lain, aku mau kamu baca ini dulu ya.',
+  ],
+  meetDialogueAction: 'Baca surat darinya',
+
+  afterDialogue: [
+    'Rumahnya bebas kamu jelajahi sekarang.',
+    'Coba buka laptop di meja itu. Ada surat, album, musik, sama ruang buat tulis harapan kamu.',
+  ],
+
+  /** Dialog bonus setelah cerita selesai DAN Deca sudah pernah membuka Photobooth. */
+  photoboothInviteDialogue: [
+    'Eh, kamu udah nemu Sudut Foto di taman ya?',
+    'Kalau kamu mau, ayo kita foto berdua di sana! Aku ikut jalan di belakangmu ya.',
+  ],
+  photoboothInviteAction: `Ajak ${SENDER} ke Photobooth`,
+  partnerFollowingInside: [
+    'Yuk keluar ke taman! Aku ikut di belakangmu, kita langsung ke dek MAIN & FOTO ya.',
+  ],
+  partnerFollowingGarden: [
+    'Seru banget jalan bareng keliling taman. Kalau udah siap, yuk langsung buka Sudut Foto buat foto berdua!',
+  ],
+
+  /** Surat panjang (Bab 5). Tambah atau hapus paragraf sesukamu (atau isi di privateConfig.ts). */
+  birthdayLetter: {
+    title: priv?.birthdayLetter?.title ?? 'Akhirnya Kamu Sampai',
+    opening: priv?.birthdayLetter?.opening ?? `${RECIPIENT},`,
+    paragraphs: priv?.birthdayLetter?.paragraphs ?? [
+      'Selamat ulang tahun. Aku tahu kado ini sederhana: sebuah taman kecil yang bisa kamu jelajahi lewat layar.',
+      'Semoga di usia barumu ini kamu selalu sehat, tenang, dan semakin banyak momen hangat yang datang ke harimu.',
+      'Semoga mimpi-mimpimu yang kamu simpan pelan-pelan ketemu jalannya. Selamat merayakan harimu!',
+    ],
+    closing: priv?.birthdayLetter?.closing ?? 'Salam hangat,',
+    signature: priv?.birthdayLetter?.signature ?? SENDER,
+    continueLabel: 'Lanjut ke kejutan berikutnya',
+    closeLabel: 'Tutup surat',
+  },
+
+  candle: {
+    title: 'Pejamkan mata. Buat sebuah harapan.',
+    buttonLabel: 'Padamkan lilinnya',
+    afterText: 'Harapanmu sudah terbang. Semoga sampai.',
+    candles: 5,
+  },
+
+  celebration: {
+    kicker: 'Petualangan Selesai • 7/7 Bab',
+    title: `Selamat Ulang Tahun, ${RECIPIENT}`,
+    text: 'Semua bab sudah kamu lewati. Rumah dan taman sekarang bebas kamu jelajahi kapan saja.',
+    exploreLabel: 'Jelajahi Rumah',
+    rereadLabel: 'Baca Surat Lagi',
+    albumLabel: 'Lihat Album',
+    restartLabel: 'Ulang dari Awal',
+  },
+
+  laptop: {
+    greeting: `Halo, ${RECIPIENT}`,
+    lockedText: 'Layar laptop menyala: "Nanti dulu ya, temui aku dulu."',
+    /** Opsional: isi di privateConfig.ts (format 628xxx tanpa +) agar tidak ikut ke GitHub. */
+    whatsappNumber: priv?.whatsappNumber ?? '',
+  },
+
+  /** Album foto & video di laptop. Media pribadi otomatis dimuat dari privateConfig.ts jika ada. */
+  photos: (priv?.photos ?? [
+    { title: 'Hari Pertama', caption: 'Momen pertama yang selalu bikin senyum kalau diingat.', src: '' },
+    { title: 'Kopi Sore', caption: 'Cerita sore santai sambil menikmati suasana taman.', src: '' },
+    { title: 'Langit Senja', caption: 'Menunggu matahari turun dengan tenang.', src: '' },
+  ]) as Photo[],
+
+  /** Daftar lagu di pemutar kaset. Lagu pertama juga jadi musik latar. */
+  songs: [
+    { title: 'Selamat Ulang Tahun (8-bit)', artist: `${SENDER} & Synth`, synth: 'birthday', src: '' },
+    { title: 'Sore di Taman', artist: 'Taman Kecil', synth: 'garden', src: '' },
+    { title: 'Nina Bobo Lampu Taman', artist: 'Taman Kecil', synth: 'lullaby', src: '' },
+  ] as Song[],
+
+  photobooth: {
+    title: 'Tiga Jepret, Satu Kenangan',
+    footer: `Taman Kecil • ${RECIPIENT}`,
+    footerDuo: `Taman Kecil • ${RECIPIENT} & ${SENDER}`,
+  },
+
+  arcade: {
+    title: 'Arcade Taman',
+  },
+
+  /** Pesan singkat saat memeriksa benda-benda dekoratif & sudut taman. */
+  flavor: {
+    mailboxAgain: 'Petunjuknya masih tersimpan rapi.',
+    basketEarly: 'Keranjang penuh apel, jeruk, dan pir. Wanginya segar.',
+    basketAfter: 'Buahnya segar-segar. Kuncinya sudah aman di sakumu.',
+    fireplace: 'Apinya meletup pelan. Hangat sekali di sini.',
+    bookshelf: 'Ada buku resep, komik lama, dan album yang sampulnya bergambar kucing.',
+    teaSet: 'Teh melati. Masih hangat, kok.',
+    chicken: 'Petok! Ayamnya kelihatan senang kamu datang.',
+    campfireDay: 'Api unggun piknik menyala hangat. Coba ubah suasana taman ke Senja atau Malam!',
+    campfireNight: 'Suara gemeretak api unggun di bawah langit malam... rasanya tenang sekali.',
+    windmill: 'Kincir anginnya berputar pelan ditiup angin sore. Pemandangan dari sini lega sekali.',
+    signpost:
+      'Utara: Pondok & Air Mancur • Barat: Dek Main, Foto & Dermaga Pancing • Timur: Pasar, Api Unggun & Kembang Api.',
+  },
+
+  /** Reaksi lucu bergantian saat Deca mengelus ayam taman. */
+  chickenPetLines: [
+    'Petok! Ayamnya langsung lompat senang pas dielus Deca.',
+    'Kokok manja! Ayamnya muter-muter kecil minta dielus lagi.',
+    'Ayam taman mengepak-ngepak gembira, kayaknya dia sayang banget sama kamu.',
+    'Petok petok! Ada tanda hati muncul di atas kepala si ayam!',
+  ],
+  chickenPartnerLines: [
+    `${SENDER}: "Lucu banget, ayamnya sampai loncat-loncat gitu pas kamu elus!"`,
+    `${SENDER}: "Kayaknya semua ayam di taman ini paling nurut sama kamu deh."`,
+    `${SENDER}: "Hahaha gemes banget, si ayam langsung betah di dekat kamu."`,
+  ],
+
+  /** Kucing virtual yang jalan-jalan santai di ruang tamu. Ganti nama & dialognya sesukamu. */
+  cat: {
+    name: 'Mochi',
+    petLines: [
+      [
+        'Meooong~! *menggesekkan kepala manja ke kaki Deca*',
+        '(Terjemahan bahasa kucing: "Selamat ulang tahun, manusia favoritku! Kuenya boleh aku jilat dikit aja?")',
+      ],
+      [
+        'Prrr... prrr... *mendengkur keras sambil merem melek*',
+        '(Terjemahan: "Elus lagi di bagian dagu. Iya, di situ. Kamu jago banget, aku kasih bintang lima.")',
+      ],
+      [
+        'Meong! *guling-guling di karpet minta perhatian*',
+        '(Terjemahan: "Aku jagain rumah ini seharian lho. Gajiku tiga elusan dan satu pelukan, dibayar sekarang.")',
+      ],
+      [
+        'Mew? *menatap Deca dengan mata bulat berbinar*',
+        `(Terjemahan: "Kata ${SENDER}, kamu orang paling baik sedunia. Aku setuju, soalnya kamu wangi.")`,
+      ],
+      [
+        'Meong meong! *menepuk-nepuk pelan tangan Deca*',
+        `(Terjemahan: "Tadi ${SENDER} latihan ngomong selamat ulang tahun di depanku sepuluh kali. Jangan bilang-bilang ya.")`,
+      ],
+      [
+        'Hoaaam... *menguap lebar lalu mengeong kecil*',
+        '(Terjemahan: "Aku baru bangun tidur siang jam ketujuh. Hidup kucing memang berat, tapi buat kamu aku melek.")',
+      ],
+    ] as string[][],
+    partnerLines: [
+      `${SENDER}: "Mochi tuh cuma manja kalau sama kamu. Sama aku mah cuek banget."`,
+      `${SENDER}: "Lihat tuh, ekornya sampai melingkar. Itu tandanya dia sayang sama kamu."`,
+      `${SENDER}: "Kayaknya Mochi mau ikut ngerayain ulang tahun kamu juga deh."`,
+    ],
+  },
+
+  /** Reaksi saat menyalakan kembang api ulang tahun di langit taman. */
+  fireworks: {
+    switchedToNight: 'Langit diredupkan ke Malam biar kembang api ulang tahunnya makin berkilau!',
+    launched: 'Duar! Kembang api ulang tahun menerangi langit taman untuk Deca!',
+    launchedWithPartner: `${SENDER}: "Selamat ulang tahun lagi ya, ${RECIPIENT}. Cantik banget kembang apinya!"`,
+  },
+
+  /** Mini-game Mancing Santai di Sungai. */
+  fishing: {
+    title: 'Mancing Santai di Sungai',
+    catches: [
+      {
+        id: 'koi',
+        name: 'Ikan Koi Oranye',
+        kind: 'fish',
+        color: '#e87a3d',
+        accent: '#fff5e4',
+        note: 'Ikan koi pembawa keberuntungan! Warnanya cerah banget di air.',
+      },
+      {
+        id: 'goldfish',
+        name: 'Ikan Mas Mini',
+        kind: 'fish',
+        color: '#f2be42',
+        accent: '#fff6cc',
+        note: 'Si kecil yang lincah! Setelah disapa sebentar, kita lepas lagi ke sungai ya.',
+      },
+      {
+        id: 'lotus',
+        name: 'Bunga Teratai Pink',
+        kind: 'lotus',
+        color: '#eb8ca0',
+        accent: '#5c914b',
+        note: 'Kelopaknya mekar lembut dengan embun air sungai yang wangi.',
+      },
+      {
+        id: 'star',
+        name: 'Bintang Sungai Emas',
+        kind: 'star',
+        color: '#f4c84b',
+        accent: '#fff9d6',
+        note: 'Hiasan bintang kecil yang berkilau kena pantulan cahaya langit!',
+      },
+      {
+        id: 'duck',
+        name: 'Bebek Karet Kuning',
+        kind: 'duck',
+        color: '#f7d547',
+        accent: '#e6782e',
+        note: 'Lho, kok ada bebek karet nyasar di sungai taman? Lucu banget!',
+      },
+    ] as RiverCatch[],
+  },
+
+  /** Kalimat afirmasi acak saat melempar koin di Air Mancur Harapan. */
+  wishingFountain: [
+    'Plung! Koin harapan jatuh berkilau: semoga tahun ini hatimu selalu tenang dan ringan.',
+    'Plung! Air mancur beriak: kamu sudah berjuang hebat sejauh ini, bangga banget sama kamu.',
+    'Plung! Semoga hal-hal baik datang ke kamu tanpa harus kamu kejar terlalu lelah.',
+    'Plung! Koinmu tenggelam pelan: semoga tawa kecilmu hari ini awet sepanjang tahun.',
+    'Plung! Semoga semua doa diam-diam yang kamu simpan pelan-pelan ketemu jalannya.',
+    'Plung! Koin harapan berbinar: jangan lupa bahagia dan istirahat yang cukup ya.',
+  ],
+
+  /** Reaksi khusus Nanda jika ikut berdiri di samping Deca di Air Mancur / Api Unggun. */
+  fountainPartnerLines: [
+    'Plung! Wah, kamu baru lempar koin harapan ya?',
+    'Nggak usah dikasih tahu isinya biar manjur. Yang penting, aku ikut aminin dari sebelahmu.',
+  ],
+  campfirePartnerLines: [
+    'Hangat banget ya duduk dekat api unggun gini bareng kamu.',
+    'Kalau suasana tamannya diganti ke Senja atau Malam di pojok kanan atas, cahayanya makin cantik lho.',
+  ],
+
+  /**
+   * Warna karakter piksel. Ubah warna rambut, baju, dan lainnya.
+   * Kalau punya sprite sheet sendiri (PNG 4 kolom x 4 baris, tiap sel 16x24 piksel,
+   * baris: bawah, atas, kiri, kanan; kolom: diam, jalan1, diam, jalan2),
+   * isi `playerSpriteSheet` dengan URL-nya, misalnya '/sprites/deca.png'.
+   */
+  characters: {
+    /** Outfit utama penerima (default untuk eksplorasi, dialog, cutscene, & Photobooth). */
+    player: {
+      skin: '#f4ccb0',
+      hair: '#EFE5DC',
+      hairShade: '#D4C5B7',
+      shirt: '#A8B8A5',
+      shirtShade: '#8D9E8A',
+      pants: '#F2EFE9',
+      pantsShade: '#DAD4C8',
+      shoes: '#F4C2C2',
+      shoesShade: '#D69D9F',
+      hairStyle: 'hijab',
+      oversizedTop: true,
+      wideLegPants: true,
+      bagColor: '#1F1F1F',
+      accessory: 'none',
+    } as CharacterPalette,
+    /** Outfit alternatif penerima untuk ganti baju di mode Avatar Photobooth. */
+    playerAlt: {
+      skin: '#f4ccb0',
+      hair: '#F7F5F0',
+      hairShade: '#DCD6CB',
+      shirt: '#FAF9F6',
+      shirtShade: '#E0DBD1',
+      pants: '#F2EFE9',
+      pantsShade: '#D7D1C5',
+      shoes: '#F4C2C2',
+      shoesShade: '#D69D9F',
+      hairStyle: 'hijab',
+      oversizedTop: false,
+      wideLegPants: true,
+      bagColor: '#1F1F1F',
+      accessory: 'none',
+    } as CharacterPalette,
+    partner: {
+      skin: '#e3b08c',
+      hair: '#1f1a17',
+      hairShade: '#0f0c0a',
+      shirt: '#7a9e6b',
+      shirtShade: '#5c7e50',
+      pants: '#4a3b30',
+      shoes: '#2b2118',
+      hairStyle: 'short',
+      accessory: 'none',
+    } as CharacterPalette,
+    vendor: {
+      skin: '#d9a07a',
+      hair: '#8a8a8a',
+      hairShade: '#6a6a6a',
+      shirt: '#e8b04a',
+      shirtShade: '#c38f2f',
+      pants: '#8c4a3a',
+      shoes: '#3a2a22',
+      hairStyle: 'bun',
+      accessory: 'none',
+    } as CharacterPalette,
+    playerSpriteSheet: '/sprites/deca-sheet.png',
+    partnerSpriteSheet: '/sprites/nanda-sheet.png',
+    vendorSpriteSheet: '/sprites/vendor-sheet.png',
+    chickenSpriteSheet: '/sprites/chicken-sheet.png',
+    catSpriteSheet: '/sprites/cat-sheet.png',
+    portraits: {
+      player: '/sprites/portraits/deca.png',
+      partner: '/sprites/portraits/nanda.png',
+      vendor: '/sprites/portraits/vendor.png',
+      cat: '/sprites/portraits/cat.png',
+    },
+  },
+
+  /** 1 = piksel halus, 2 = piksel besar & retro. */
+  pixelScale: 2,
+};
+
+export type GiftConfig = typeof giftConfig;

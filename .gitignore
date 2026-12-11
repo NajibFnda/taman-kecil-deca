@@ -1,0 +1,11 @@
+node_modules/
+dist/
+.vercel/
+.DS_Store
+*.log
+.env
+.env.*
+prompt_antigravity_kado_digital_interaktif.md
+public/photos/
+public/videos/
+src/config/privateConfig.ts

@@ -1,0 +1,548 @@
+import { create } from 'zustand';
+import { persist } from 'zustand/middleware';
+import { giftConfig } from '../config/giftConfig';
+import { sfx } from '../audio/sfx';
+
+export type SceneId = 'garden' | 'interior';
+export type TimeOfDay = 'day' | 'sunset' | 'night';
+export type EmoteId = 'heart' | 'smile' | 'music' | 'sparkle';
+
+export type ModalId =
+  | 'intro'
+  | 'clue'
+  | 'locked'
+  | 'key'
+  | 'letter'
+  | 'candle'
+  | 'celebration'
+  | 'laptop'
+  | 'tetris'
+  | 'photobooth'
+  | 'fishing'
+  | 'help';
+
+export type InteractId =
+  | 'mailbox'
+  | 'door'
+  | 'basket'
+  | 'vendor'
+  | 'arcade'
+  | 'photobooth'
+  | 'fishing'
+  | 'fireworks'
+  | 'chicken'
+  | 'cat'
+  | 'fountain'
+  | 'campfire'
+  | 'windmill'
+  | 'signpost'
+  | 'exit'
+  | 'partner'
+  | 'laptop'
+  | 'fireplace'
+  | 'bookshelf'
+  | 'teaset';
+
+export type Portrait = 'partner' | 'vendor' | 'player' | 'cat';
+
+export interface Dialogue {
+  speaker: string;
+  portrait: Portrait;
+  lines: string[];
+  action?: { label: string; run: () => void };
+  secondaryAction?: { label: string; run: () => void };
+}
+
+export type LaptopTab = 'letter' | 'album' | 'music' | 'wish';
+
+interface Progress {
+  /** Bab aktif 1..7 */
+  step: number;
+  hasKey: boolean;
+  doorUnlocked: boolean;
+  completed: boolean;
+  /** Aktif otomatis saat Deca pernah membuka Photobooth. */
+  triedPhotobooth: boolean;
+  /** Aktif saat Deca mengajak Nanda ikut ke Photobooth berdua. */
+  partnerFollowing: boolean;
+  /** Suasana waktu taman 3D: siang, senja, atau malam berkunang-kunang. */
+  timeOfDay: TimeOfDay;
+  /** Catatan harapan & balasan yang ditulis Deca di Laptop OS. */
+  wishText: string;
+  replyText: string;
+  replyMood: string;
+  /** Total tangkapan dari mini-game memancing di sungai. */
+  totalCatches: number;
+}
+
+interface GameState extends Progress {
+  started: boolean;
+  scene: SceneId;
+  /** Penanda titik muncul saat pindah scene. */
+  spawn: 'start' | 'door' | 'inside';
+  fading: boolean;
+  modal: ModalId | null;
+  dialogue: Dialogue | null;
+  toast: { id: number; text: string } | null;
+  nearby: { id: InteractId; label: string } | null;
+  soundOn: boolean;
+  motionPaused: boolean;
+  laptopTab: LaptopTab;
+  /** Naik setiap kali permainan diulang, agar engine me-reset posisi. */
+  resetToken: number;
+  /** Naik setiap kali Deca melempar koin di Air Mancur untuk memicu riak air 3D. */
+  fountainSplashSeq: number;
+  /** Naik setiap kali kembang api ulang tahun dinyalakan di taman. */
+  fireworkSeq: number;
+  /** Naik setiap kali Deca mengelus ayam terdekat agar ayam melompat + keluar hati. */
+  chickenPetSeq: number;
+  /** Naik setiap kali Deca mengelus kucing di ruang tamu (kucing mengeong, lompat, keluar hati). */
+  catPetSeq: number;
+  /** Event emote cepat yang dipicu Deca (dan dibalas Nanda). */
+  emoteEvent: { seq: number; id: EmoteId } | null;
+
+  start: () => void;
+  openModal: (m: ModalId) => void;
+  closeModal: () => void;
+  setDialogue: (d: Dialogue | null) => void;
+  showToast: (text: string) => void;
+  setNearby: (n: GameState['nearby']) => void;
+  setSoundOn: (on: boolean) => void;
+  setMotionPaused: (paused: boolean) => void;
+  cycleTimeOfDay: () => void;
+  launchFireworks: () => void;
+  triggerEmote: (id: EmoteId) => void;
+  recordFishCatch: () => void;
+  setWishDraft: (patch: { wishText?: string; replyText?: string; replyMood?: string }) => void;
+  travel: (scene: SceneId, spawn: GameState['spawn']) => void;
+  interact: (id: InteractId) => void;
+  labelFor: (id: InteractId) => string | null;
+  /** Aksi quest dari tombol modal */
+  saveClue: () => void;
+  seeLockedHint: () => void;
+  keepKey: () => void;
+  finishLetter: () => void;
+  blowCandles: () => void;
+  setPartnerFollowing: (on: boolean) => void;
+  openLaptop: (tab?: LaptopTab) => void;
+  setLaptopTab: (t: LaptopTab) => void;
+  restart: () => void;
+}
+
+const initialProgress: Progress = {
+  step: 1,
+  hasKey: false,
+  doorUnlocked: false,
+  completed: false,
+  triedPhotobooth: false,
+  partnerFollowing: false,
+  timeOfDay: 'day',
+  wishText: '',
+  replyText: '',
+  replyMood: 'Terharu',
+  totalCatches: 0,
+};
+
+let toastSeq = 0;
+let fountainLineIdx = 0;
+let chickenLineIdx = 0;
+let catLineIdx = 0;
+let emoteSeq = 0;
+
+export const useGame = create<GameState>()(
+  persist(
+    (set, get) => ({
+      ...initialProgress,
+      started: false,
+      scene: 'garden',
+      spawn: 'start',
+      fading: false,
+      modal: 'intro',
+      dialogue: null,
+      toast: null,
+      nearby: null,
+      soundOn: true,
+      motionPaused:
+        typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches,
+      laptopTab: 'letter',
+      resetToken: 0,
+      fountainSplashSeq: 0,
+      fireworkSeq: 0,
+      chickenPetSeq: 0,
+      catPetSeq: 0,
+      emoteEvent: null,
+
+      start: () => set({ started: true, modal: null }),
+
+      openModal: (m) => {
+        sfx.open();
+        set({ modal: m, nearby: null });
+      },
+      closeModal: () => {
+        if (get().modal) sfx.close();
+        set({ modal: null });
+      },
+      setDialogue: (d) => set({ dialogue: d, nearby: d ? null : get().nearby }),
+      showToast: (text) => {
+        const id = ++toastSeq;
+        set({ toast: { id, text } });
+        window.setTimeout(() => {
+          if (get().toast?.id === id) set({ toast: null });
+        }, 3200);
+      },
+      setNearby: (n) => {
+        const cur = get().nearby;
+        if (cur?.id === n?.id && cur?.label === n?.label) return;
+        set({ nearby: n });
+      },
+      setSoundOn: (on) => set({ soundOn: on }),
+      setMotionPaused: (paused) => set({ motionPaused: paused }),
+      cycleTimeOfDay: () => {
+        const order: TimeOfDay[] = ['day', 'sunset', 'night'];
+        const cur = get().timeOfDay;
+        const next = order[(order.indexOf(cur) + 1) % order.length];
+        set({ timeOfDay: next });
+        sfx.moodShift();
+        const label =
+          next === 'day'
+            ? 'Siang Cerah'
+            : next === 'sunset'
+              ? 'Senja Keemasan'
+              : 'Malam Berkunang-kunang';
+        get().showToast(`Suasana taman: ${label}`);
+      },
+      launchFireworks: () => {
+        const s = get();
+        if (s.scene !== 'garden') {
+          s.showToast('Kembang api cuma bisa dinyalakan di luar taman ya.');
+          return;
+        }
+        const wasDay = s.timeOfDay === 'day';
+        set((st) => ({
+          timeOfDay: wasDay ? 'night' : st.timeOfDay,
+          fireworkSeq: st.fireworkSeq + 1,
+        }));
+        if (wasDay) {
+          sfx.moodShift();
+          get().showToast(giftConfig.fireworks.switchedToNight);
+        } else if (s.partnerFollowing) {
+          get().showToast(giftConfig.fireworks.launchedWithPartner);
+        } else {
+          get().showToast(giftConfig.fireworks.launched);
+        }
+      },
+      triggerEmote: (id) => {
+        const s = get();
+        if (!s.started || s.modal || s.dialogue || s.fading) return;
+        sfx.emote();
+        set({ emoteEvent: { seq: ++emoteSeq, id } });
+      },
+      recordFishCatch: () =>
+        set((s) => ({
+          totalCatches: s.totalCatches + 1,
+        })),
+      setWishDraft: (patch) =>
+        set((s) => ({
+          wishText: patch.wishText ?? s.wishText,
+          replyText: patch.replyText ?? s.replyText,
+          replyMood: patch.replyMood ?? s.replyMood,
+        })),
+
+      travel: (scene, spawn) => {
+        if (get().fading) return;
+        sfx.door();
+        set({ fading: true, nearby: null });
+        window.setTimeout(() => set({ scene, spawn }), 380);
+        window.setTimeout(() => set({ fading: false }), 760);
+      },
+
+      labelFor: (id) => {
+        const s = get();
+        switch (id) {
+          case 'mailbox':
+            return s.step === 1 ? 'Baca Surat' : 'Baca Petunjuk';
+          case 'door':
+            return s.doorUnlocked || s.hasKey ? 'Masuk Rumah' : 'Buka Pintu';
+          case 'basket':
+            return 'Periksa Keranjang';
+          case 'vendor':
+            return `Ngobrol dengan ${giftConfig.vendor.name}`;
+          case 'arcade':
+            return 'Main Arcade';
+          case 'photobooth':
+            return 'Sudut Foto';
+          case 'fishing':
+            return 'Mancing di Sungai';
+          case 'fireworks':
+            return 'Nyalakan Kembang Api';
+          case 'chicken':
+            return 'Elus Ayam';
+          case 'cat':
+            return `Elus ${giftConfig.cat.name}`;
+          case 'fountain':
+            return 'Lempar Koin Harapan';
+          case 'campfire':
+            return 'Hangatkan Diri';
+          case 'windmill':
+            return 'Lihat Kincir Angin';
+          case 'signpost':
+            return 'Baca Papan Arah';
+          case 'exit':
+            return 'Keluar ke Taman';
+          case 'partner':
+            return s.partnerFollowing ? `Ngobrol sama ${giftConfig.senderName}` : `Sapa ${giftConfig.senderName}`;
+          case 'laptop':
+            return 'Buka Laptop';
+          case 'fireplace':
+            return 'Hangatkan Diri';
+          case 'bookshelf':
+            return 'Lihat Rak Buku';
+          case 'teaset':
+            return 'Lihat Teh';
+        }
+      },
+
+      interact: (id) => {
+        const s = get();
+        if (s.modal || s.dialogue || s.fading) return;
+        const cfg = giftConfig;
+        switch (id) {
+          case 'mailbox':
+            s.openModal('clue');
+            return;
+          case 'door':
+            if (s.doorUnlocked) {
+              s.travel('interior', 'inside');
+            } else if (s.hasKey) {
+              sfx.chime();
+              set({ doorUnlocked: true, step: Math.max(s.step, 5) });
+              s.travel('interior', 'inside');
+            } else {
+              sfx.locked();
+              set({ modal: 'locked', nearby: null });
+            }
+            return;
+          case 'basket':
+            if (!s.hasKey && s.step >= 2) {
+              sfx.key();
+              set({ hasKey: true, step: Math.max(s.step, 4), modal: 'key', nearby: null });
+            } else {
+              s.showToast(s.hasKey ? cfg.flavor.basketAfter : cfg.flavor.basketEarly);
+            }
+            return;
+          case 'vendor': {
+            const lines = s.hasKey
+              ? cfg.vendor.linesDefault
+              : s.step >= 2
+                ? cfg.vendor.linesBeforeKey
+                : cfg.vendor.linesEarly;
+            s.setDialogue({ speaker: cfg.vendor.name, portrait: 'vendor', lines });
+            return;
+          }
+          case 'arcade':
+            s.openModal('tetris');
+            return;
+          case 'photobooth':
+            if (!s.triedPhotobooth) set({ triedPhotobooth: true });
+            s.openModal('photobooth');
+            return;
+          case 'fishing':
+            s.openModal('fishing');
+            return;
+          case 'fireworks':
+            s.launchFireworks();
+            return;
+          case 'chicken': {
+            sfx.cluck();
+            set((st) => ({ chickenPetSeq: st.chickenPetSeq + 1 }));
+            const pool = s.partnerFollowing ? cfg.chickenPartnerLines : cfg.chickenPetLines;
+            const line = pool[chickenLineIdx % pool.length];
+            chickenLineIdx += 1;
+            s.showToast(line);
+            return;
+          }
+          case 'cat': {
+            sfx.meow();
+            set((st) => ({ catPetSeq: st.catPetSeq + 1 }));
+            const sets = cfg.cat.petLines;
+            const lines = [...sets[catLineIdx % sets.length]];
+            if (s.partnerFollowing || s.scene === 'interior') {
+              const pl = cfg.cat.partnerLines;
+              if (catLineIdx % 2 === 1) lines.push(pl[Math.floor(catLineIdx / 2) % pl.length]);
+            }
+            catLineIdx += 1;
+            s.setDialogue({ speaker: cfg.cat.name, portrait: 'cat', lines });
+            return;
+          }
+          case 'fountain': {
+            sfx.splash();
+            set((st) => ({ fountainSplashSeq: st.fountainSplashSeq + 1 }));
+            if (s.partnerFollowing) {
+              s.setDialogue({
+                speaker: cfg.senderName,
+                portrait: 'partner',
+                lines: cfg.fountainPartnerLines,
+              });
+            } else {
+              const list = cfg.wishingFountain;
+              const line = list[fountainLineIdx % list.length];
+              fountainLineIdx += 1;
+              s.showToast(line);
+            }
+            return;
+          }
+          case 'campfire':
+            sfx.fire();
+            if (s.partnerFollowing) {
+              s.setDialogue({
+                speaker: cfg.senderName,
+                portrait: 'partner',
+                lines: cfg.campfirePartnerLines,
+              });
+            } else {
+              s.showToast(s.timeOfDay === 'day' ? cfg.flavor.campfireDay : cfg.flavor.campfireNight);
+            }
+            return;
+          case 'windmill':
+            sfx.click();
+            s.showToast(cfg.flavor.windmill);
+            return;
+          case 'signpost':
+            sfx.click();
+            s.showToast(cfg.flavor.signpost);
+            return;
+          case 'exit':
+            s.travel('garden', 'door');
+            return;
+          case 'partner':
+            if (s.partnerFollowing) {
+              s.setDialogue({
+                speaker: cfg.senderName,
+                portrait: 'partner',
+                lines: s.scene === 'interior' ? cfg.partnerFollowingInside : cfg.partnerFollowingGarden,
+                action: { label: 'Lanjut jalan bareng', run: () => sfx.click() },
+                secondaryAction: {
+                  label: 'Istirahat di rumah dulu',
+                  run: () => get().setPartnerFollowing(false),
+                },
+              });
+            } else if (s.completed && s.triedPhotobooth) {
+              s.setDialogue({
+                speaker: cfg.senderName,
+                portrait: 'partner',
+                lines: cfg.photoboothInviteDialogue,
+                action: {
+                  label: cfg.photoboothInviteAction,
+                  run: () => get().setPartnerFollowing(true),
+                },
+                secondaryAction: {
+                  label: 'Baca surat lagi',
+                  run: () => get().openModal('letter'),
+                },
+              });
+            } else if (s.completed) {
+              s.setDialogue({
+                speaker: cfg.senderName,
+                portrait: 'partner',
+                lines: cfg.afterDialogue,
+                action: { label: 'Baca surat lagi', run: () => get().openModal('letter') },
+              });
+            } else {
+              s.setDialogue({
+                speaker: cfg.senderName,
+                portrait: 'partner',
+                lines: cfg.meetDialogue,
+                action: { label: cfg.meetDialogueAction, run: () => get().openModal('letter') },
+              });
+            }
+            return;
+          case 'laptop':
+            if (s.completed) s.openLaptop();
+            else s.showToast(cfg.laptop.lockedText);
+            return;
+          case 'fireplace':
+            s.showToast(cfg.flavor.fireplace);
+            return;
+          case 'bookshelf':
+            s.showToast(cfg.flavor.bookshelf);
+            return;
+          case 'teaset':
+            s.showToast(cfg.flavor.teaSet);
+            return;
+        }
+      },
+
+      saveClue: () => {
+        sfx.chime();
+        set((s) => ({ step: Math.max(s.step, 2), modal: null }));
+      },
+      seeLockedHint: () => {
+        sfx.click();
+        set((s) => ({ step: s.hasKey ? s.step : Math.max(s.step, 3), modal: null }));
+        get().showToast(giftConfig.quests[2].hint);
+      },
+      keepKey: () => {
+        sfx.click();
+        set({ modal: null });
+      },
+      finishLetter: () => {
+        const s = get();
+        if (s.completed) {
+          s.closeModal();
+          return;
+        }
+        set({ step: Math.max(s.step, 6), modal: 'candle' });
+      },
+      blowCandles: () => {
+        set({ step: 7, completed: true });
+      },
+      setPartnerFollowing: (on) => {
+        set({ partnerFollowing: on });
+        if (on) {
+          sfx.chime();
+          get().showToast(`${giftConfig.senderName} ikut berjalan di belakangmu! Yuk ke Sudut Foto di taman.`);
+        } else {
+          sfx.click();
+          get().showToast(`${giftConfig.senderName} kembali menunggu di ruang tamu.`);
+        }
+      },
+      openLaptop: (tab) => {
+        sfx.open();
+        set({ modal: 'laptop', laptopTab: tab ?? get().laptopTab, nearby: null });
+      },
+      setLaptopTab: (t) => set({ laptopTab: t }),
+      restart: () => {
+        set((s) => ({
+          ...initialProgress,
+          modal: 'intro',
+          started: false,
+          dialogue: null,
+          scene: 'garden',
+          spawn: 'start',
+          laptopTab: 'letter',
+          resetToken: s.resetToken + 1,
+        }));
+      },
+    }),
+    {
+      name: 'taman-kecil-progress',
+      version: 1,
+      partialize: (s) => ({
+        step: s.step,
+        hasKey: s.hasKey,
+        doorUnlocked: s.doorUnlocked,
+        completed: s.completed,
+        triedPhotobooth: s.triedPhotobooth,
+        partnerFollowing: s.partnerFollowing,
+        timeOfDay: s.timeOfDay,
+        wishText: s.wishText,
+        replyText: s.replyText,
+        replyMood: s.replyMood,
+        totalCatches: s.totalCatches,
+        soundOn: s.soundOn,
+      }),
+    },
+  ),
+);
+
+export const QUEST_COUNT = 7;

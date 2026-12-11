@@ -1,0 +1,540 @@
+import * as THREE from 'three';
+
+/** Tekstur prosedural bergaya stylized/ilustrasi halus untuk dunia 3D dan sprite chibi. */
+
+function rng(seed: number) {
+  let s = seed >>> 0;
+  return () => {
+    s = (s * 1664525 + 1013904223) >>> 0;
+    return s / 4294967296;
+  };
+}
+
+/** Tekstur piksel tajam (NearestFilter). */
+export function toTexture(c: HTMLCanvasElement) {
+  const t = new THREE.CanvasTexture(c);
+  t.magFilter = THREE.NearestFilter;
+  t.minFilter = THREE.NearestFilter;
+  t.generateMipmaps = false;
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = THREE.RepeatWrapping;
+  t.wrapT = THREE.RepeatWrapping;
+  return t;
+}
+
+/** Tekstur halus anti-alias (LinearFilter) untuk sprite chibi 2D & permukaan stylized. */
+export function smoothTexture(c: HTMLCanvasElement, repeat = false) {
+  const t = new THREE.CanvasTexture(c);
+  t.magFilter = THREE.LinearFilter;
+  t.minFilter = THREE.LinearFilter;
+  t.generateMipmaps = false;
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = repeat ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping;
+  t.wrapT = repeat ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping;
+  return t;
+}
+
+function makeCanvas(w: number, h: number, draw: (ctx: CanvasRenderingContext2D, r: () => number) => void, seed = 1) {
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  const ctx = c.getContext('2d')!;
+  ctx.imageSmoothingEnabled = true;
+  draw(ctx, rng(seed));
+  return c;
+}
+
+export function makeTextures() {
+  // Rumput hijau zamrud lembut bergaya diorama
+  const grass = smoothTexture(
+    makeCanvas(
+      128,
+      128,
+      (ctx, r) => {
+        ctx.fillStyle = '#3f8f3b';
+        ctx.fillRect(0, 0, 128, 128);
+        for (let i = 0; i < 180; i++) {
+          ctx.fillStyle = r() > 0.5 ? 'rgba(92, 168, 72, 0.35)' : 'rgba(42, 108, 45, 0.32)';
+          ctx.beginPath();
+          ctx.ellipse(r() * 128, r() * 128, 4 + r() * 8, 2 + r() * 4, r() * Math.PI, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        // Helai rumput halus
+        ctx.strokeStyle = 'rgba(116, 194, 88, 0.45)';
+        ctx.lineWidth = 1.5;
+        for (let i = 0; i < 65; i++) {
+          const x = r() * 128;
+          const y = r() * 128;
+          ctx.beginPath();
+          ctx.moveTo(x, y);
+          ctx.lineTo(x + (r() - 0.5) * 4, y - 5 - r() * 4);
+          ctx.stroke();
+        }
+      },
+      3,
+    ),
+    true,
+  );
+
+  const grassTop = smoothTexture(
+    makeCanvas(
+      128,
+      128,
+      (ctx, r) => {
+        ctx.fillStyle = '#489942';
+        ctx.fillRect(0, 0, 128, 128);
+        for (let i = 0; i < 160; i++) {
+          ctx.fillStyle = r() > 0.5 ? 'rgba(104, 180, 82, 0.35)' : 'rgba(50, 118, 52, 0.28)';
+          ctx.beginPath();
+          ctx.ellipse(r() * 128, r() * 128, 5 + r() * 8, 2.5 + r() * 4, r() * Math.PI, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      },
+      5,
+    ),
+    true,
+  );
+
+  // Jalan batu halus berwarna krem-kelabu hangat
+  const path = smoothTexture(
+    makeCanvas(
+      128,
+      128,
+      (ctx, r) => {
+        ctx.fillStyle = '#c4b8aa';
+        ctx.fillRect(0, 0, 128, 128);
+        for (let i = 0; i < 320; i++) {
+          ctx.fillStyle = r() > 0.5 ? 'rgba(232, 224, 214, 0.35)' : 'rgba(145, 134, 122, 0.28)';
+          ctx.fillRect(r() * 128, r() * 128, 2 + r() * 3, 2 + r() * 3);
+        }
+        // Garis sambungan ubin halus
+        ctx.strokeStyle = 'rgba(128, 118, 108, 0.22)';
+        ctx.lineWidth = 1.5;
+        for (let y = 0; y < 128; y += 32) {
+          ctx.beginPath();
+          ctx.moveTo(0, y);
+          ctx.lineTo(128, y);
+          ctx.stroke();
+        }
+      },
+      7,
+    ),
+    true,
+  );
+
+  // Papan kayu dek & jembatan
+  const planks = smoothTexture(
+    makeCanvas(
+      128,
+      128,
+      (ctx, r) => {
+        const rows = 6;
+        const rh = 128 / rows;
+        for (let i = 0; i < rows; i++) {
+          const shades = ['#b47a47', '#a86e3d', '#bc834f', '#ae7442'];
+          ctx.fillStyle = shades[i % shades.length];
+          ctx.fillRect(0, i * rh, 128, rh);
+          ctx.fillStyle = 'rgba(72, 42, 20, 0.45)';
+          ctx.fillRect(0, (i + 1) * rh - 2, 128, 2);
+          // Sambungan vertikal acak
+          const sx = 18 + Math.floor(r() * 90);
+          ctx.fillRect(sx, i * rh, 2, rh);
+          // Serat kayu halus
+          ctx.strokeStyle = 'rgba(255, 224, 186, 0.14)';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(0, i * rh + rh * 0.35);
+          ctx.lineTo(128, i * rh + rh * 0.38);
+          ctx.stroke();
+        }
+      },
+      11,
+    ),
+    true,
+  );
+
+  // Lantai kayu madu ruang tamu
+  const floor = smoothTexture(
+    makeCanvas(
+      128,
+      128,
+      (ctx, r) => {
+        const rows = 5;
+        const rh = 128 / rows;
+        for (let i = 0; i < rows; i++) {
+          const shades = ['#c58b55', '#be834d', '#cd935c', '#c18751'];
+          ctx.fillStyle = shades[i % shades.length];
+          ctx.fillRect(0, i * rh, 128, rh);
+          ctx.fillStyle = 'rgba(104, 62, 32, 0.42)';
+          ctx.fillRect(0, (i + 1) * rh - 1.8, 128, 1.8);
+          const sx = ((i * 47 + 22) % 104) + 12;
+          ctx.fillRect(sx, i * rh, 1.8, rh);
+          for (let g = 0; g < 3; g++) {
+            ctx.fillStyle = 'rgba(255, 232, 198, 0.1)';
+            ctx.fillRect(0, i * rh + 4 + r() * (rh - 8), 128, 1.5);
+          }
+        }
+      },
+      13,
+    ),
+    true,
+  );
+
+  // Air sungai lembut berkilau
+  const water = smoothTexture(
+    makeCanvas(
+      128,
+      128,
+      (ctx, r) => {
+        ctx.fillStyle = '#4da1cc';
+        ctx.fillRect(0, 0, 128, 128);
+        for (let i = 0; i < 40; i++) {
+          ctx.fillStyle = r() > 0.5 ? 'rgba(110, 192, 228, 0.35)' : 'rgba(54, 134, 178, 0.3)';
+          ctx.beginPath();
+          ctx.ellipse(r() * 128, r() * 128, 14 + r() * 16, 2.5 + r() * 2.5, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.fillStyle = 'rgba(225, 246, 255, 0.65)';
+        for (let i = 0; i < 16; i++) {
+          ctx.fillRect(r() * 114, r() * 124, 10 + r() * 12, 2);
+        }
+      },
+      17,
+    ),
+    true,
+  );
+
+  // Genteng atap terakota hangat
+  const roof = smoothTexture(
+    makeCanvas(128, 128, (ctx) => {
+      const rows = 6;
+      const rh = 128 / rows;
+      for (let row = 0; row < rows; row++) {
+        ctx.fillStyle = row % 2 ? '#9e3e2d' : '#ab4633';
+        ctx.fillRect(0, row * rh, 128, rh);
+        ctx.fillStyle = '#6f291c';
+        ctx.fillRect(0, (row + 1) * rh - 2.5, 128, 2.5);
+        ctx.fillStyle = 'rgba(244, 180, 148, 0.18)';
+        ctx.fillRect(0, row * rh, 128, 2);
+        const off = row % 2 ? 16 : 0;
+        ctx.fillStyle = 'rgba(92, 32, 22, 0.45)';
+        for (let x = off; x < 128; x += 32) {
+          ctx.fillRect(x, row * rh, 2, rh);
+        }
+      }
+    }),
+    true,
+  );
+
+  // Dinding plester putih krem bersih
+  const plaster = smoothTexture(
+    makeCanvas(
+      128,
+      128,
+      (ctx, r) => {
+        ctx.fillStyle = '#eceae3';
+        ctx.fillRect(0, 0, 128, 128);
+        for (let i = 0; i < 200; i++) {
+          ctx.fillStyle = r() > 0.5 ? 'rgba(255,255,255,0.28)' : 'rgba(198,190,176,0.2)';
+          ctx.fillRect(r() * 128, r() * 128, 4, 4);
+        }
+      },
+      19,
+    ),
+    true,
+  );
+
+  // Batu dinding penahan & anak tangga
+  const stone = smoothTexture(
+    makeCanvas(
+      128,
+      128,
+      (ctx, r) => {
+        ctx.fillStyle = '#666b75';
+        ctx.fillRect(0, 0, 128, 128);
+        for (let row = 0; row < 4; row++) {
+          const off = row % 2 ? 18 : 0;
+          for (let x = -off; x < 128; x += 40) {
+            ctx.fillStyle = r() > 0.5 ? '#878d98' : '#7c828d';
+            ctx.fillRect(x + 2, row * 32 + 2, 36, 28);
+            ctx.fillStyle = 'rgba(220, 226, 236, 0.25)';
+            ctx.fillRect(x + 2, row * 32 + 2, 36, 3);
+          }
+        }
+      },
+      23,
+    ),
+    true,
+  );
+
+  // Bata hangat perapian ruang tamu
+  const brick = smoothTexture(
+    makeCanvas(
+      128,
+      128,
+      (ctx, r) => {
+        ctx.fillStyle = '#5c4134';
+        ctx.fillRect(0, 0, 128, 128);
+        const shades = ['#985f44', '#8b5239', '#a56b4d', '#7f4932'];
+        for (let row = 0; row < 8; row++) {
+          const off = row % 2 ? 16 : 0;
+          for (let x = -off; x < 128; x += 32) {
+            ctx.fillStyle = shades[Math.floor(r() * shades.length)];
+            ctx.fillRect(x + 1.5, row * 16 + 1.5, 29, 13);
+            ctx.fillStyle = 'rgba(255, 214, 184, 0.12)';
+            ctx.fillRect(x + 1.5, row * 16 + 1.5, 29, 2);
+          }
+        }
+      },
+      31,
+    ),
+    true,
+  );
+
+  // Dinding interior krem hangat bersih (gaya dollhouse)
+  const wallpaper = smoothTexture(
+    makeCanvas(128, 128, (ctx) => {
+      ctx.fillStyle = '#ece5d6';
+      ctx.fillRect(0, 0, 128, 128);
+      ctx.fillStyle = 'rgba(210, 198, 176, 0.35)';
+      for (let x = 0; x < 128; x += 16) ctx.fillRect(x, 0, 3, 128);
+    }),
+    true,
+  );
+
+  // Karpet motif geometris terakota-teal berumbai halus
+  const rug = smoothTexture(
+    makeCanvas(256, 176, (ctx) => {
+      // Latar transparan / pinggir rumbai krem
+      ctx.fillStyle = '#f3ece0';
+      ctx.fillRect(0, 0, 256, 176);
+      // Bingkai teal lembut
+      ctx.fillStyle = '#6ba3a4';
+      ctx.fillRect(10, 8, 236, 160);
+      // Bingkai putih krem dalam
+      ctx.fillStyle = '#f4ede1';
+      ctx.fillRect(20, 18, 216, 140);
+      // Bidang terakota hangat
+      ctx.fillStyle = '#c88062';
+      ctx.fillRect(28, 26, 200, 124);
+      // Garis dalam krem
+      ctx.strokeStyle = '#f4ede1';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(36, 34, 184, 108);
+      // Pola belah ketupat mungil berulang
+      ctx.fillStyle = '#f7efe2';
+      for (let gx = 52; gx <= 204; gx += 25) {
+        for (let gy = 50; gy <= 126; gy += 25) {
+          ctx.beginPath();
+          ctx.moveTo(gx, gy - 6);
+          ctx.lineTo(gx + 6, gy);
+          ctx.lineTo(gx, gy + 6);
+          ctx.lineTo(gx - 6, gy);
+          ctx.closePath();
+          ctx.fill();
+          ctx.fillStyle = '#b16549';
+          ctx.beginPath();
+          ctx.arc(gx, gy, 2, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#f7efe2';
+        }
+      }
+      // Garis rumbai di tepi kiri & kanan
+      ctx.fillStyle = '#d8cebe';
+      for (let y = 10; y < 166; y += 6) {
+        ctx.fillRect(0, y, 8, 2);
+        ctx.fillRect(248, y, 8, 2);
+      }
+    }),
+    false,
+  );
+
+  // Kanopi garis merah-putih gerai buah
+  const awning = smoothTexture(
+    makeCanvas(64, 16, (ctx) => {
+      for (let x = 0; x < 64; x += 16) {
+        ctx.fillStyle = '#c24a3a';
+        ctx.fillRect(x, 0, 8, 16);
+        ctx.fillStyle = '#faf5ea';
+        ctx.fillRect(x + 8, 0, 8, 16);
+      }
+    }),
+    true,
+  );
+
+  // Kanopi garis hijau-putih kabinet arcade (seperti di video)
+  const arcadeAwning = smoothTexture(
+    makeCanvas(64, 16, (ctx) => {
+      for (let x = 0; x < 64; x += 16) {
+        ctx.fillStyle = '#385e47';
+        ctx.fillRect(x, 0, 8, 16);
+        ctx.fillStyle = '#f6f3ea';
+        ctx.fillRect(x + 8, 0, 8, 16);
+      }
+    }),
+    true,
+  );
+
+  // Layar mesin arcade gelap dengan tetris berkilau
+  const arcadeScreen = smoothTexture(
+    makeCanvas(96, 120, (ctx) => {
+      ctx.fillStyle = '#101822';
+      ctx.fillRect(0, 0, 96, 120);
+      ctx.fillStyle = '#f2be52';
+      ctx.font = 'bold 11px monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText('ARCADE PLAY', 48, 20);
+      ctx.fillStyle = '#c8d6e5';
+      ctx.font = '8px monospace';
+      ctx.fillText('TETRIS', 48, 34);
+      const blocks: [number, number, string][] = [
+        [2, 9, '#e9574f'], [3, 9, '#e9574f'], [4, 9, '#e9574f'], [3, 8, '#e9574f'],
+        [6, 9, '#4fc1e9'], [7, 9, '#4fc1e9'], [8, 9, '#4fc1e9'], [9, 9, '#4fc1e9'],
+        [1, 10, '#f4d35e'], [2, 10, '#f4d35e'], [1, 9, '#f4d35e'], [2, 9, '#f4d35e'],
+        [4, 10, '#8cd867'], [5, 10, '#8cd867'], [5, 9, '#8cd867'], [6, 10, '#8cd867'],
+        [8, 10, '#b07cf4'], [9, 10, '#b07cf4'], [9, 8, '#b07cf4'],
+        [4, 5, '#f29b4b'], [5, 5, '#f29b4b'], [5, 6, '#f29b4b'], [6, 6, '#f29b4b'],
+      ];
+      for (const [bx, by, col] of blocks) {
+        ctx.fillStyle = col;
+        ctx.fillRect(8 + bx * 8, 22 + by * 8, 7, 7);
+      }
+    }),
+    false,
+  );
+
+  // Layar laptop ruang tamu
+  const laptopScreen = smoothTexture(
+    makeCanvas(96, 64, (ctx) => {
+      const grad = ctx.createLinearGradient(0, 0, 0, 64);
+      grad.addColorStop(0, '#78c3eb');
+      grad.addColorStop(0.65, '#c9eaf7');
+      grad.addColorStop(0.65, '#68b554');
+      grad.addColorStop(1, '#4c9340');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 96, 64);
+      ctx.fillStyle = '#fcf9f2';
+      ctx.fillRect(14, 10, 68, 38);
+      ctx.strokeStyle = '#2b2118';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(14, 10, 68, 38);
+      ctx.fillStyle = '#e05a6d';
+      ctx.beginPath();
+      ctx.arc(44, 27, 5, 0, Math.PI * 2);
+      ctx.arc(52, 27, 5, 0, Math.PI * 2);
+      ctx.lineTo(48, 37);
+      ctx.closePath();
+      ctx.fill();
+    }),
+    false,
+  );
+
+  // Papan nama "MAIN & FOTO" di tepi dek kayu
+  const signPlaque = smoothTexture(
+    makeCanvas(160, 64, (ctx) => {
+      ctx.fillStyle = '#23201e';
+      ctx.fillRect(0, 0, 160, 64);
+      ctx.strokeStyle = '#f3ece0';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(5, 5, 150, 54);
+      ctx.fillStyle = '#f6f0e4';
+      ctx.font = 'bold 16px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('MAIN & FOTO', 80, 32);
+      ctx.fillStyle = '#d4c39a';
+      ctx.font = '10px sans-serif';
+      ctx.fillText('Arcade & Sudut Kenangan', 80, 49);
+    }),
+    false,
+  );
+
+  // Rak buku penuh beraneka warna dengan pita emas di punggung buku
+  const books = smoothTexture(
+    makeCanvas(
+      128,
+      48,
+      (ctx, r) => {
+        ctx.fillStyle = '#332015';
+        ctx.fillRect(0, 0, 128, 48);
+        const colors = ['#9e3b33', '#3b5c78', '#486b4a', '#c9973b', '#6d4c7a', '#d8c5a3', '#354b5e', '#b55c42'];
+        let x = 2;
+        while (x < 124) {
+          const w = 6 + Math.floor(r() * 6);
+          const h = 30 + Math.floor(r() * 14);
+          const col = colors[Math.floor(r() * colors.length)];
+          ctx.fillStyle = col;
+          ctx.fillRect(x, 48 - h, w, h);
+          // Garis highlight & pita emas kecil
+          ctx.fillStyle = 'rgba(255, 240, 190, 0.6)';
+          ctx.fillRect(x + 1, 48 - h + 6, w - 2, 2);
+          ctx.fillRect(x + 1, 48 - 8, w - 2, 1.5);
+          ctx.fillStyle = 'rgba(0,0,0,0.22)';
+          ctx.fillRect(x + w - 1, 48 - h, 1, h);
+          x += w + (r() > 0.8 ? 2 : 1);
+        }
+      },
+      29,
+    ),
+    false,
+  );
+
+  // Api perapian hangat
+  const fire = smoothTexture(
+    makeCanvas(64, 64, (ctx) => {
+      ctx.fillStyle = '#e85b28';
+      ctx.beginPath();
+      ctx.moveTo(14, 60);
+      ctx.quadraticCurveTo(10, 30, 32, 8);
+      ctx.quadraticCurveTo(54, 30, 50, 60);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#f5a13b';
+      ctx.beginPath();
+      ctx.moveTo(20, 60);
+      ctx.quadraticCurveTo(18, 38, 32, 20);
+      ctx.quadraticCurveTo(46, 38, 44, 60);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#fce38a';
+      ctx.beginPath();
+      ctx.moveTo(26, 60);
+      ctx.quadraticCurveTo(26, 46, 32, 34);
+      ctx.quadraticCurveTo(38, 46, 38, 60);
+      ctx.closePath();
+      ctx.fill();
+    }),
+    false,
+  );
+
+  return {
+    grass,
+    grassTop,
+    path,
+    planks,
+    floor,
+    water,
+    roof,
+    plaster,
+    stone,
+    brick,
+    wallpaper,
+    rug,
+    awning,
+    arcadeAwning,
+    arcadeScreen,
+    laptopScreen,
+    signPlaque,
+    books,
+    fire,
+  };
+}
+
+export type Textures = ReturnType<typeof makeTextures>;
+
+/** Tekstur dengan pengulangan khusus (clone agar repeat tidak saling menimpa). */
+export function repeated(t: THREE.Texture, x: number, y: number) {
+  const c = t.clone();
+  c.repeat.set(x, y);
+  c.needsUpdate = true;
+  return c;
+}
