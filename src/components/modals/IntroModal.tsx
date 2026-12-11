@@ -14,7 +14,10 @@ export function IntroModal() {
     initAudio();
     setSfxEnabled(soundOn);
     sfx.chime();
-    if (soundOn) music.play(1); // Lagu santai "Sore di Taman"
+    if (soundOn) {
+      const defaultIdx = music.songs[0]?.src ? 0 : Math.min(1, Math.max(0, music.songs.length - 1));
+      music.play(defaultIdx);
+    }
     start();
   };
 

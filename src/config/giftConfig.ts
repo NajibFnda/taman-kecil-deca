@@ -32,6 +32,14 @@ export interface PrivateGiftOverrides {
     signature?: string;
   };
   photos?: Photo[];
+  songs?: Song[];
+}
+
+export interface LyricLine {
+  /** Waktu mulai baris lirik dalam detik (mis. 7.23 untuk 00:07.23). */
+  time: number;
+  /** Teks lirik. Kosongkan ('') untuk menandai jeda instrumental. */
+  text: string;
 }
 
 export interface Song {
@@ -40,6 +48,8 @@ export interface Song {
   /** URL file audio. Kalau kosong atau gagal dimuat, dipakai lagu synth 8-bit. */
   src?: string;
   synth: SynthTrack;
+  /** Opsional: daftar lirik tersinkronisasi per detik lagu. */
+  lyrics?: LyricLine[];
 }
 
 export interface RiverCatch {
@@ -225,6 +235,7 @@ export const giftConfig = {
 
   /** Daftar lagu di pemutar kaset. Lagu pertama juga jadi musik latar. */
   songs: [
+    ...(priv?.songs ?? []),
     { title: 'Selamat Ulang Tahun (8-bit)', artist: `${SENDER} & Synth`, synth: 'birthday', src: '' },
     { title: 'Sore di Taman', artist: 'Taman Kecil', synth: 'garden', src: '' },
     { title: 'Nina Bobo Lampu Taman', artist: 'Taman Kecil', synth: 'lullaby', src: '' },

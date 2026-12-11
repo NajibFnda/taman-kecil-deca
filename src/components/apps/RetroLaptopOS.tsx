@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { music, useMusic } from '../../audio/music';
+import { formatTime, getActiveLyricIndex, music, useMusic } from '../../audio/music';
 import { initAudio, sfx } from '../../audio/sfx';
 import { giftConfig, type Photo } from '../../config/giftConfig';
 
@@ -365,6 +365,22 @@ export function RetroLaptopOS({ onClose }: RetroLaptopOSProps) {
   };
 
   const currentSong = music.songs[musicState.index] ?? music.songs[0];
+  const currentLyrics = currentSong?.lyrics;
+  const hasSyncedLyrics = Boolean(currentLyrics && currentLyrics.length > 0 && !musicState.synth);
+  const activeLyricIdx = hasSyncedLyrics
+    ? getActiveLyricIndex(currentLyrics, musicState.currentTime)
+    : -1;
+  const lyricsBoxRef = useRef<HTMLDivElement | null>(null);
+  const lyricItemRefs = useRef<Record<number, HTMLButtonElement | null>>({});
+
+  useEffect(() => {
+    if (activeTab !== 'music' || !hasSyncedLyrics || activeLyricIdx < 0) return;
+    const box = lyricsBoxRef.current;
+    const el = lyricItemRefs.current[activeLyricIdx];
+    if (!box || !el) return;
+    const targetTop = Math.max(0, el.offsetTop - box.clientHeight / 2 + el.clientHeight / 2);
+    box.scrollTo({ top: targetTop, behavior: 'smooth' });
+  }, [activeTab, hasSyncedLyrics, activeLyricIdx]);
 
   return (
     <Modal width="xl" variant="bare" backdrop="dim" onClose={onClose} ariaLabel={giftConfig.laptop.greeting}>
@@ -668,6 +684,30 @@ export function RetroLaptopOS({ onClose }: RetroLaptopOSProps) {
                       </button>
                     </div>
 
+                    {currentSong.src && !musicState.synth && (
+                      <div className="mx-auto mt-3 flex max-w-sm items-center gap-2.5">
+                        <span className="w-10 shrink-0 text-right font-silk text-[11px] tabular-nums text-ink-soft">
+                          {formatTime(musicState.currentTime)}
+                        </span>
+                        <input
+                          type="range"
+                          aria-label="Posisi waktu lagu"
+                          min={0}
+                          max={musicState.duration > 0 ? musicState.duration : 1}
+                          step={0.5}
+                          value={Math.min(musicState.currentTime, musicState.duration > 0 ? musicState.duration : 1)}
+                          onChange={(e) => {
+                            initAudio();
+                            music.seek(parseFloat(e.target.value));
+                          }}
+                          className="h-3 flex-1 cursor-pointer accent-terracotta"
+                        />
+                        <span className="w-10 shrink-0 text-left font-silk text-[11px] tabular-nums text-ink-soft">
+                          {musicState.duration > 0 ? formatTime(musicState.duration) : '--:--'}
+                        </span>
+                      </div>
+                    )}
+
                     <div className="mx-auto mt-4 flex max-w-xs items-center gap-3">
                       <label htmlFor={volId} className="shrink-0 font-silk text-[11px] text-ink-soft">
                         Volume musik • {Math.round(musicState.volume * 100)}%
@@ -688,6 +728,68 @@ export function RetroLaptopOS({ onClose }: RetroLaptopOSProps) {
                       <p role="status" className="mt-2 text-xs text-terracotta-dark">
                         {musicState.notice}
                       </p>
+                    )}
+
+                    {hasSyncedLyrics && currentLyrics && (
+                      <div className="mt-4 overflow-hidden rounded-[2px] border-[2.5px] border-ink bg-parchment-deep/80 text-left shadow-[2px_2px_0_#2b2118]">
+                        <div className="flex items-center justify-between border-b-2 border-ink bg-ink/10 px-3 py-1.5">
+                          <span className="font-pixel text-[9px] text-ink">LIRIK LAGU</span>
+                          <span className="font-silk text-[10px] text-ink-soft">
+                            {musicState.playing ? 'Sinkron otomatis' : 'Klik baris untuk putar'}
+                          </span>
+                        </div>
+                        <div
+                          ref={lyricsBoxRef}
+                          className="relative max-h-[188px] overflow-y-auto scroll-pixel px-2 py-2.5 space-y-1"
+                        >
+                          {activeLyricIdx === -1 && musicState.playing && (
+                            <p className="px-2.5 py-1 text-center font-silk text-[11px] text-ink-soft">
+                              ♪ Intro... ♪
+                            </p>
+                          )}
+                          {currentLyrics.map((line, idx) => {
+                            if (!line.text.trim()) {
+                              if (idx === activeLyricIdx && musicState.playing) {
+                                return (
+                                  <p
+                                    key={`gap-${idx}`}
+                                    className="px-2.5 py-1 text-center font-silk text-[11px] text-terracotta-dark"
+                                  >
+                                    ♪ Instrumental ♪
+                                  </p>
+                                );
+                              }
+                              return null;
+                            }
+                            const isActive = idx === activeLyricIdx;
+                            const isPast = activeLyricIdx >= 0 && idx < activeLyricIdx;
+                            return (
+                              <button
+                                key={`${line.time}-${idx}`}
+                                ref={(el) => {
+                                  lyricItemRefs.current[idx] = el;
+                                }}
+                                type="button"
+                                onClick={() => {
+                                  initAudio();
+                                  sfx.click();
+                                  music.seek(line.time);
+                                }}
+                                aria-current={isActive ? 'true' : undefined}
+                                className={`block w-full rounded-[2px] px-2.5 py-1.5 text-left text-xs sm:text-sm leading-snug transition-colors ${
+                                  isActive
+                                    ? 'border-l-4 border-terracotta bg-gold/55 font-semibold text-ink shadow-[1px_1px_0_#2b2118]'
+                                    : isPast
+                                      ? 'text-ink-soft/65 hover:bg-parchment hover:text-ink'
+                                      : 'text-ink-soft hover:bg-parchment hover:text-ink'
+                                }`}
+                              >
+                                {line.text}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
                     )}
 
                     <ul className="mt-4 space-y-1.5 text-left" aria-label="Daftar lagu">

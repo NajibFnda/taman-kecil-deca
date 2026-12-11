@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { giftConfig, type Song, type SynthTrack } from '../config/giftConfig';
+import { giftConfig, type LyricLine, type Song, type SynthTrack } from '../config/giftConfig';
 import { getAudioCtx } from './sfx';
 
 /* ------------------------------------------------------------------ */
@@ -172,14 +172,47 @@ export interface MusicState {
   synth: boolean;
   loading: boolean;
   notice: string | null;
+  currentTime: number;
+  duration: number;
+}
+
+export function getActiveLyricIndex(lyrics: LyricLine[] | undefined, currentTime: number): number {
+  if (!lyrics || lyrics.length === 0) return -1;
+  // Sedikit kompensasi 0.15 detik agar sorotan terasa pas saat vokal masuk
+  const t = currentTime + 0.15;
+  let active = -1;
+  for (let i = 0; i < lyrics.length; i++) {
+    if (t >= lyrics[i].time) active = i;
+    else break;
+  }
+  return active;
+}
+
+export function formatTime(seconds: number): string {
+  if (!Number.isFinite(seconds) || seconds < 0) return '0:00';
+  const total = Math.floor(seconds);
+  const mins = Math.floor(total / 60);
+  const secs = total % 60;
+  return `${mins}:${secs.toString().padStart(2, '0')}`;
 }
 
 class MusicManager {
   readonly songs: Song[] = giftConfig.songs;
   private audio: HTMLAudioElement | null = null;
+  private audioIndex = -1;
+  private tickTimer: number | null = null;
   private synthPlayer = new SynthPlayer();
   private listeners = new Set<() => void>();
-  state: MusicState = { index: 0, playing: false, volume: 0.6, synth: false, loading: false, notice: null };
+  state: MusicState = {
+    index: 0,
+    playing: false,
+    volume: 0.6,
+    synth: false,
+    loading: false,
+    notice: null,
+    currentTime: 0,
+    duration: 0,
+  };
 
   subscribe = (l: () => void) => {
     this.listeners.add(l);
@@ -197,19 +230,49 @@ class MusicManager {
     return this.songs[this.state.index] ?? this.songs[0];
   }
 
+  private clearTick() {
+    if (this.tickTimer !== null) {
+      window.clearInterval(this.tickTimer);
+      this.tickTimer = null;
+    }
+  }
+
+  private startTick() {
+    this.clearTick();
+    this.tickTimer = window.setInterval(() => {
+      const a = this.audio;
+      if (!a || a.paused) return;
+      const ct = a.currentTime;
+      const dur = Number.isFinite(a.duration) ? a.duration : this.state.duration;
+      if (Math.abs(ct - this.state.currentTime) >= 0.08 || Math.abs(dur - this.state.duration) >= 0.25) {
+        this.set({ currentTime: ct, duration: dur });
+      }
+    }, 100);
+  }
+
   private stopAll() {
+    this.clearTick();
     this.synthPlayer.stop();
     if (this.audio) {
       this.audio.pause();
       this.audio.src = '';
       this.audio = null;
     }
+    this.audioIndex = -1;
   }
 
   private startSynth(notice: string | null) {
+    this.clearTick();
     const song = this.current;
     const ok = this.synthPlayer.start(SYNTHS[song.synth] ?? birthday, this.state.volume);
-    this.set({ playing: ok, synth: true, loading: false, notice: ok ? notice : 'Audio tidak didukung di browser ini.' });
+    this.set({
+      playing: ok,
+      synth: true,
+      loading: false,
+      currentTime: 0,
+      duration: 0,
+      notice: ok ? notice : 'Audio tidak didukung di browser ini.',
+    });
   }
 
   play(index = this.state.index) {
@@ -217,8 +280,34 @@ class MusicManager {
       this.set({ notice: 'Belum ada lagu di giftConfig.ts.' });
       return;
     }
+
+    // Jika lagu MP3 yang sama sedang dijeda atau sedang berjalan, lanjutkan tanpa mengulang dari awal
+    if (this.audio && this.audioIndex === index && this.songs[index]?.src) {
+      const a = this.audio;
+      a.volume = this.state.volume;
+      this.set({ index, notice: null, loading: false, synth: false });
+      if (!a.paused) {
+        this.set({ playing: true, currentTime: a.currentTime });
+        this.startTick();
+        return;
+      }
+      a.play()
+        .then(() => {
+          if (this.audio === a) {
+            this.set({ playing: true, currentTime: a.currentTime });
+            this.startTick();
+          }
+        })
+        .catch(() => {
+          if (this.audio !== a) return;
+          this.stopAll();
+          this.startSynth('Lagu belum bisa diputar, memutar versi 8-bit.');
+        });
+      return;
+    }
+
     this.stopAll();
-    this.set({ index, notice: null });
+    this.set({ index, notice: null, currentTime: 0, duration: 0 });
     const song = this.current;
     if (!song.src) {
       this.startSynth(null);
@@ -226,28 +315,87 @@ class MusicManager {
     }
     const a = new Audio(song.src);
     a.loop = true;
+    a.preload = 'auto';
     a.volume = this.state.volume;
     this.audio = a;
+    this.audioIndex = index;
     this.set({ loading: true, synth: false });
+
+    const syncMeta = () => {
+      if (this.audio !== a) return;
+      if (Number.isFinite(a.duration)) {
+        this.set({ duration: a.duration, currentTime: a.currentTime });
+      }
+    };
+    a.addEventListener('loadedmetadata', syncMeta);
+    a.addEventListener('durationchange', syncMeta);
     a.addEventListener('error', () => {
       if (this.audio !== a) return;
       this.audio = null;
+      this.audioIndex = -1;
+      this.clearTick();
       this.startSynth('File lagu tidak ditemukan, memutar versi 8-bit.');
     });
     a.play()
       .then(() => {
-        if (this.audio === a) this.set({ playing: true, loading: false });
+        if (this.audio === a) {
+          this.set({
+            playing: true,
+            loading: false,
+            currentTime: a.currentTime,
+            duration: Number.isFinite(a.duration) ? a.duration : 0,
+          });
+          this.startTick();
+        }
       })
       .catch(() => {
         if (this.audio !== a) return;
         this.audio = null;
+        this.audioIndex = -1;
+        this.clearTick();
         this.startSynth('Lagu belum bisa diputar, memutar versi 8-bit.');
       });
   }
 
   pause() {
-    this.stopAll();
+    this.clearTick();
+    this.synthPlayer.stop();
+    if (this.audio) {
+      this.audio.pause();
+      this.set({ playing: false, loading: false, currentTime: this.audio.currentTime });
+      return;
+    }
     this.set({ playing: false, loading: false });
+  }
+
+  seek(seconds: number) {
+    const a = this.audio;
+    if (!a) {
+      // Mulai memutar lalu langsung lompat ke detik yang dipilih
+      const song = this.current;
+      if (!song.src) return;
+      this.play(this.state.index);
+      const created = this.audio;
+      if (created) {
+        const applySeek = () => {
+          if (this.audio !== created) return;
+          const dur = Number.isFinite(created.duration) ? created.duration : seconds;
+          const clamped = Math.max(0, Math.min(seconds, dur));
+          created.currentTime = clamped;
+          this.set({ currentTime: clamped, duration: dur });
+        };
+        if (created.readyState >= 1) applySeek();
+        else created.addEventListener('loadedmetadata', applySeek, { once: true });
+      }
+      return;
+    }
+    const dur = Number.isFinite(a.duration) ? a.duration : Math.max(seconds, this.state.duration);
+    const clamped = Math.max(0, Math.min(seconds, dur));
+    a.currentTime = clamped;
+    this.set({ currentTime: clamped });
+    if (!this.state.playing) {
+      this.play(this.state.index);
+    }
   }
 
   toggle() {
@@ -265,7 +413,10 @@ class MusicManager {
 
   select(i: number) {
     if (this.state.playing) this.play(i);
-    else this.set({ index: i, notice: null });
+    else {
+      if (this.audioIndex !== i) this.stopAll();
+      this.set({ index: i, notice: null, currentTime: 0, duration: 0 });
+    }
   }
 
   setVolume(v: number) {

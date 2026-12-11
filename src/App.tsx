@@ -5,6 +5,7 @@ import { PhotoboothApp } from './components/apps/PhotoboothApp';
 import { RetroLaptopOS } from './components/apps/RetroLaptopOS';
 import { TetrisArcade } from './components/apps/TetrisArcade';
 import { EmoteBar } from './components/hud/EmoteBar';
+import { LyricsBar } from './components/hud/LyricsBar';
 import { MobileControls } from './components/hud/MobileControls';
 import { QuestTracker } from './components/hud/QuestTracker';
 import { TopControls } from './components/hud/TopControls';
@@ -60,6 +61,9 @@ export function App() {
 
       {/* Emote Cepat (1-4) untuk Deca & balasan otomatis Nanda */}
       <EmoteBar />
+
+      {/* Subtitle Lirik Tersinkron saat musik berjalan di taman */}
+      <LyricsBar />
 
       {/* Kontrol Sentuh Otomatis di Perangkat Touch */}
       <MobileControls onMove={handleMobileMove} onInteract={handleMobileInteract} />
