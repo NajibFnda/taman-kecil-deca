@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { giftConfig } from '../config/giftConfig';
 import { sfx } from '../audio/sfx';
+import { trackActivity } from '../lib/activityClient';
 
 export type SceneId = 'garden' | 'interior';
 export type TimeOfDay = 'day' | 'sunset' | 'night';
@@ -38,12 +39,13 @@ export type InteractId =
   | 'signpost'
   | 'exit'
   | 'partner'
+  | 'child'
   | 'laptop'
   | 'fireplace'
   | 'bookshelf'
   | 'teaset';
 
-export type Portrait = 'partner' | 'vendor' | 'player' | 'cat';
+export type Portrait = 'partner' | 'vendor' | 'player' | 'cat' | 'child';
 
 export interface Dialogue {
   speaker: string;
@@ -65,6 +67,8 @@ interface Progress {
   triedPhotobooth: boolean;
   /** Aktif saat Deca mengajak Nanda ikut ke Photobooth berdua. */
   partnerFollowing: boolean;
+  /** Aktif saat Deca mengajak Naca (6 tahun) ikut jalan-jalan bertiga. */
+  childFollowing: boolean;
   /** Suasana waktu taman 3D: siang, senja, atau malam berkunang-kunang. */
   timeOfDay: TimeOfDay;
   /** Catatan harapan & balasan yang ditulis Deca di Laptop OS. */
@@ -112,7 +116,7 @@ interface GameState extends Progress {
   cycleTimeOfDay: () => void;
   launchFireworks: () => void;
   triggerEmote: (id: EmoteId) => void;
-  recordFishCatch: () => void;
+  recordFishCatch: (catchName?: string) => void;
   setWishDraft: (patch: { wishText?: string; replyText?: string; replyMood?: string }) => void;
   travel: (scene: SceneId, spawn: GameState['spawn']) => void;
   interact: (id: InteractId) => void;
@@ -124,6 +128,7 @@ interface GameState extends Progress {
   finishLetter: () => void;
   blowCandles: () => void;
   setPartnerFollowing: (on: boolean) => void;
+  setChildFollowing: (on: boolean) => void;
   openLaptop: (tab?: LaptopTab) => void;
   setLaptopTab: (t: LaptopTab) => void;
   restart: () => void;
@@ -136,6 +141,7 @@ const initialProgress: Progress = {
   completed: false,
   triedPhotobooth: false,
   partnerFollowing: false,
+  childFollowing: false,
   timeOfDay: 'day',
   wishText: '',
   replyText: '',
@@ -172,11 +178,33 @@ export const useGame = create<GameState>()(
       catPetSeq: 0,
       emoteEvent: null,
 
-      start: () => set({ started: true, modal: null }),
+      start: () => {
+        set({ started: true, modal: null });
+        trackActivity({
+          type: 'start',
+          label: 'Klik Mulai Petualangan di Taman Kecil',
+          step: get().step,
+        });
+      },
 
       openModal: (m) => {
         sfx.open();
         set({ modal: m, nearby: null });
+        const st = get();
+        if (m === 'letter') {
+          trackActivity({ type: 'letter', label: 'Membuka Surat Ulang Tahun', step: st.step });
+        } else if (m === 'photobooth') {
+          trackActivity({
+            type: 'photobooth',
+            label: 'Membuka Sudut Foto (Photobooth)',
+            detail: st.partnerFollowing ? 'Mode foto berdua bersama Nanda' : 'Mode foto solo',
+            step: st.step,
+          });
+        } else if (m === 'fishing') {
+          trackActivity({ type: 'fishing', label: 'Membuka mini-game Mancing di Sungai', step: st.step });
+        } else if (m === 'tetris') {
+          trackActivity({ type: 'arcade', label: 'Membuka mesin Arcade Tetris', step: st.step });
+        }
       },
       closeModal: () => {
         if (get().modal) sfx.close();
@@ -225,11 +253,19 @@ export const useGame = create<GameState>()(
         if (wasDay) {
           sfx.moodShift();
           get().showToast(giftConfig.fireworks.switchedToNight);
+        } else if (s.childFollowing) {
+          get().showToast(giftConfig.child.fireworksLine);
         } else if (s.partnerFollowing) {
           get().showToast(giftConfig.fireworks.launchedWithPartner);
         } else {
           get().showToast(giftConfig.fireworks.launched);
         }
+        trackActivity({
+          type: 'fireworks',
+          label: 'Menyalakan Kembang Api 3D di langit taman',
+          detail: s.childFollowing ? 'Bersama Nanda & Naca' : s.partnerFollowing ? 'Bersama Nanda' : undefined,
+          step: s.step,
+        });
       },
       triggerEmote: (id) => {
         const s = get();
@@ -237,10 +273,16 @@ export const useGame = create<GameState>()(
         sfx.emote();
         set({ emoteEvent: { seq: ++emoteSeq, id } });
       },
-      recordFishCatch: () =>
+      recordFishCatch: (catchName) => {
         set((s) => ({
           totalCatches: s.totalCatches + 1,
-        })),
+        }));
+        trackActivity({
+          type: 'fishing',
+          label: catchName ? `Berhasil memancing: ${catchName}` : 'Berhasil memancing tangkapan sungai',
+          step: get().step,
+        });
+      },
       setWishDraft: (patch) =>
         set((s) => ({
           wishText: patch.wishText ?? s.wishText,
@@ -291,6 +333,8 @@ export const useGame = create<GameState>()(
             return 'Keluar ke Taman';
           case 'partner':
             return s.partnerFollowing ? `Ngobrol sama ${giftConfig.senderName}` : `Sapa ${giftConfig.senderName}`;
+          case 'child':
+            return s.childFollowing ? `Ngobrol sama ${giftConfig.child.name}` : `Sapa ${giftConfig.child.name}`;
           case 'laptop':
             return 'Buka Laptop';
           case 'fireplace':
@@ -315,7 +359,13 @@ export const useGame = create<GameState>()(
               s.travel('interior', 'inside');
             } else if (s.hasKey) {
               sfx.chime();
-              set({ doorUnlocked: true, step: Math.max(s.step, 5) });
+              const nextStep = Math.max(s.step, 5);
+              set({ doorUnlocked: true, step: nextStep });
+              trackActivity({
+                type: 'step',
+                label: 'Bab 5: Membuka pintu rumah dan masuk menemui Nanda',
+                step: nextStep,
+              });
               s.travel('interior', 'inside');
             } else {
               sfx.locked();
@@ -325,7 +375,13 @@ export const useGame = create<GameState>()(
           case 'basket':
             if (!s.hasKey && s.step >= 2) {
               sfx.key();
-              set({ hasKey: true, step: Math.max(s.step, 4), modal: 'key', nearby: null });
+              const nextStep = Math.max(s.step, 4);
+              set({ hasKey: true, step: nextStep, modal: 'key', nearby: null });
+              trackActivity({
+                type: 'step',
+                label: 'Bab 4: Menemukan kunci rumah di gerai buah Bu Sari',
+                step: nextStep,
+              });
             } else {
               s.showToast(s.hasKey ? cfg.flavor.basketAfter : cfg.flavor.basketEarly);
             }
@@ -359,6 +415,7 @@ export const useGame = create<GameState>()(
             const line = pool[chickenLineIdx % pool.length];
             chickenLineIdx += 1;
             s.showToast(line);
+            trackActivity({ type: 'chicken', label: 'Mengelus ayam di taman', step: s.step });
             return;
           }
           case 'cat': {
@@ -372,6 +429,7 @@ export const useGame = create<GameState>()(
             }
             catLineIdx += 1;
             s.setDialogue({ speaker: cfg.cat.name, portrait: 'cat', lines });
+            trackActivity({ type: 'mochi', label: `Mengelus kucing ${cfg.cat.name} di ruang tamu`, step: s.step });
             return;
           }
           case 'fountain': {
@@ -456,6 +514,42 @@ export const useGame = create<GameState>()(
               });
             }
             return;
+          case 'child':
+            if (s.childFollowing) {
+              s.setDialogue({
+                speaker: cfg.child.name,
+                portrait: 'child',
+                lines: s.scene === 'interior' ? cfg.child.followingInside : cfg.child.followingGarden,
+                action: { label: 'Lanjut jalan bareng', run: () => sfx.click() },
+                secondaryAction: {
+                  label: 'Istirahat di rumah dulu',
+                  run: () => get().setChildFollowing(false),
+                },
+              });
+            } else if (s.completed && s.partnerFollowing) {
+              s.setDialogue({
+                speaker: cfg.child.name,
+                portrait: 'child',
+                lines: cfg.child.inviteLines,
+                action: {
+                  label: cfg.child.inviteAction,
+                  run: () => get().setChildFollowing(true),
+                },
+              });
+            } else if (s.completed) {
+              s.setDialogue({
+                speaker: cfg.child.name,
+                portrait: 'child',
+                lines: cfg.child.linesNeedPartner,
+              });
+            } else {
+              s.setDialogue({
+                speaker: cfg.child.name,
+                portrait: 'child',
+                lines: cfg.child.linesBeforeComplete,
+              });
+            }
+            return;
           case 'laptop':
             if (s.completed) s.openLaptop();
             else s.showToast(cfg.laptop.lockedText);
@@ -474,12 +568,25 @@ export const useGame = create<GameState>()(
 
       saveClue: () => {
         sfx.chime();
-        set((s) => ({ step: Math.max(s.step, 2), modal: null }));
+        const nextStep = Math.max(get().step, 2);
+        set({ step: nextStep, modal: null });
+        trackActivity({
+          type: 'step',
+          label: 'Bab 2: Membaca surat petunjuk di kotak surat',
+          step: nextStep,
+        });
       },
       seeLockedHint: () => {
         sfx.click();
-        set((s) => ({ step: s.hasKey ? s.step : Math.max(s.step, 3), modal: null }));
+        const cur = get();
+        const nextStep = cur.hasKey ? cur.step : Math.max(cur.step, 3);
+        set({ step: nextStep, modal: null });
         get().showToast(giftConfig.quests[2].hint);
+        trackActivity({
+          type: 'step',
+          label: 'Bab 3: Menemukan pintu rumah terkunci dan mulai cari kunci',
+          step: nextStep,
+        });
       },
       keepKey: () => {
         sfx.click();
@@ -491,26 +598,74 @@ export const useGame = create<GameState>()(
           s.closeModal();
           return;
         }
-        set({ step: Math.max(s.step, 6), modal: 'candle' });
+        const nextStep = Math.max(s.step, 6);
+        set({ step: nextStep, modal: 'candle' });
+        trackActivity({
+          type: 'step',
+          label: 'Bab 6: Selesai membaca surat, masuk momen tiup lilin',
+          step: nextStep,
+        });
       },
       blowCandles: () => {
         set({ step: 7, completed: true });
+        trackActivity({
+          type: 'candle',
+          label: 'Bab 7: Meniup lilin ulang tahun & menyelesaikan cerita!',
+          step: 7,
+        });
       },
       setPartnerFollowing: (on) => {
         set({ partnerFollowing: on });
         if (on) {
           sfx.chime();
           get().showToast(`${giftConfig.senderName} ikut berjalan di belakangmu! Yuk ke Sudut Foto di taman.`);
+          trackActivity({
+            type: 'nanda',
+            label: `Mengajak ${giftConfig.senderName} ikut jalan-jalan bareng`,
+            step: get().step,
+          });
         } else {
           sfx.click();
           get().showToast(`${giftConfig.senderName} kembali menunggu di ruang tamu.`);
         }
       },
+      setChildFollowing: (on) => {
+        set({ childFollowing: on });
+        if (on) {
+          sfx.chime();
+          get().showToast(`${giftConfig.child.name} senang banget ikut jalan-jalan bareng!`);
+          trackActivity({
+            type: 'naca',
+            label: `Mengajak ${giftConfig.child.name} ikut jalan-jalan bertiga`,
+            step: get().step,
+          });
+        } else {
+          sfx.click();
+          get().showToast(`${giftConfig.child.name} kembali main di ruang tamu bersama ${giftConfig.cat.name}.`);
+        }
+      },
       openLaptop: (tab) => {
         sfx.open();
-        set({ modal: 'laptop', laptopTab: tab ?? get().laptopTab, nearby: null });
+        const targetTab = tab ?? get().laptopTab;
+        set({ modal: 'laptop', laptopTab: targetTab, nearby: null });
+        const tabLabels: Record<LaptopTab, { type: string; label: string }> = {
+          letter: { type: 'letter', label: 'Membuka tab Surat di Laptop Kenangan' },
+          album: { type: 'album', label: 'Membuka Album Foto & Video di Laptop Kenangan' },
+          music: { type: 'music', label: 'Membuka Pemutar Musik & Lirik di Laptop Kenangan' },
+          wish: { type: 'wish', label: 'Membuka tab Harapan & Balasan di Laptop Kenangan' },
+        };
+        trackActivity({ ...tabLabels[targetTab], step: get().step });
       },
-      setLaptopTab: (t) => set({ laptopTab: t }),
+      setLaptopTab: (t) => {
+        set({ laptopTab: t });
+        const tabLabels: Record<LaptopTab, { type: string; label: string }> = {
+          letter: { type: 'letter', label: 'Membaca ulang Surat di Laptop Kenangan' },
+          album: { type: 'album', label: 'Membuka Album Foto & Video di Laptop Kenangan' },
+          music: { type: 'music', label: 'Membuka Pemutar Musik & Lirik di Laptop Kenangan' },
+          wish: { type: 'wish', label: 'Membuka tab Harapan & Balasan di Laptop Kenangan' },
+        };
+        trackActivity({ ...tabLabels[t], step: get().step });
+      },
       restart: () => {
         set((s) => ({
           ...initialProgress,
@@ -534,6 +689,7 @@ export const useGame = create<GameState>()(
         completed: s.completed,
         triedPhotobooth: s.triedPhotobooth,
         partnerFollowing: s.partnerFollowing,
+        childFollowing: s.childFollowing,
         timeOfDay: s.timeOfDay,
         wishText: s.wishText,
         replyText: s.replyText,

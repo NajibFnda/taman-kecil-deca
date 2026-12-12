@@ -14,6 +14,7 @@ const DIR_ROW: Record<Dir, number> = { down: 0, up: 1, left: 2, right: 3 };
 const PLAYER_RADIUS = 0.36;
 const MOVE_SPEED = 5.2;
 const INTERIOR_PARTNER_POS = new THREE.Vector3(0.35, 0, -2.05);
+const INTERIOR_CHILD_POS = new THREE.Vector3(-1.15, 0, -2.05);
 
 export interface PromptProjection {
   id: InteractId;
@@ -48,6 +49,15 @@ export class GameEngine {
   private companionWalkAnim = 0.85;
   private companionMounted = false;
   private companionInteractable: Interactable;
+  // Companion Naca (anak perempuan 6 tahun berhijab) yang bisa ikut jalan-jalan bertiga
+  private childSprite: THREE.Sprite;
+  private childTex: THREE.CanvasTexture;
+  private childShadow: THREE.Mesh;
+  private childPos = new THREE.Vector3(-1.15, 0, -2.05);
+  private childDir: Dir = 'down';
+  private childWalkAnim = 0.85;
+  private childMounted = false;
+  private childInteractable: Interactable;
   private trail: { x: number; z: number }[] = [];
 
   // Gelembung emote 3D di atas Deca & balasan otomatis Nanda
@@ -115,6 +125,7 @@ export class GameEngine {
         () => useGame.getState().step,
         () => useGame.getState().completed,
         () => useGame.getState().partnerFollowing,
+        () => useGame.getState().childFollowing,
         () => useGame.getState().catPetSeq,
       ),
     };
@@ -154,6 +165,27 @@ export class GameEngine {
       active: () => this.companionMounted,
     };
 
+    // Sprite Companion Naca (6 tahun berhijab, lebih mungil dari Deca & Nanda)
+    const childSheet = createCharacterSheet(giftConfig.characters.player);
+    this.childTex = smoothTexture(childSheet, false);
+    this.childTex.repeat.set(1 / 4, 1 / 4);
+    this.childTex.offset.set(0, 1 - 1 / 4);
+    loadSpriteTextureInto(this.childTex, giftConfig.characters.childSpriteSheet, () => this.disposed);
+    const chMat = new THREE.SpriteMaterial({ map: this.childTex, transparent: true, alphaTest: 0.08 });
+    this.childSprite = new THREE.Sprite(chMat);
+    this.childSprite.scale.set(1.12, 1.68, 1);
+    const chShGeo = new THREE.CircleGeometry(0.34, 16);
+    chShGeo.rotateX(-Math.PI / 2);
+    this.childShadow = new THREE.Mesh(chShGeo, shMat);
+    this.childInteractable = {
+      id: 'child',
+      pos: this.childPos,
+      radius: 2.25,
+      markerHeight: 1.75,
+      hit: [this.childSprite],
+      active: () => this.childMounted,
+    };
+
     this.mountPlayer('garden', 'start', true);
 
     window.addEventListener('keydown', this.onKeyDown);
@@ -181,8 +213,11 @@ export class GameEngine {
       this.playerShadow,
       this.companionSprite,
       this.companionShadow,
+      this.childSprite,
+      this.childShadow,
     );
     this.companionMounted = false;
+    this.childMounted = false;
     this.activeScene = sceneId;
     const w = this.world;
     w.scene.add(this.playerSprite, this.playerShadow);
@@ -212,6 +247,21 @@ export class GameEngine {
       w.scene.add(this.companionSprite, this.companionShadow);
       this.companionMounted = true;
       this.syncCompanionVisual(0);
+    }
+
+    // Jika Naca juga sedang ikut jalan-jalan, ikut pindahkan di belakang Nanda/Deca
+    if (useGame.getState().childFollowing) {
+      const offX = sp.dir === 'left' ? 1.95 : sp.dir === 'right' ? -1.95 : -1.05;
+      const offZ = sp.dir === 'up' ? 0.95 : sp.dir === 'down' ? -0.95 : 0.45;
+      const nx = THREE.MathUtils.clamp(sp.x + offX, w.bounds.minX + 0.5, w.bounds.maxX - 0.5);
+      const nz = THREE.MathUtils.clamp(sp.z + offZ, w.bounds.minZ + 0.5, w.bounds.maxZ - 0.5);
+      this.childPos.set(nx, w.groundHeight(nx, nz), nz);
+      this.childDir = sp.dir;
+      this.childWalkAnim = 0.85;
+      this.trail.unshift({ x: nx, z: nz });
+      w.scene.add(this.childSprite, this.childShadow);
+      this.childMounted = true;
+      this.syncChildVisual(0);
     }
 
     if (snapCamera) {
@@ -334,6 +384,9 @@ export class GameEngine {
     if (this.companionMounted) {
       hitList.push({ obj: this.companionSprite, item: this.companionInteractable });
     }
+    if (this.childMounted) {
+      hitList.push({ obj: this.childSprite, item: this.childInteractable });
+    }
     const hits = this.raycaster.intersectObjects(
       hitList.map((h) => h.obj),
       true,
@@ -403,9 +456,17 @@ export class GameEngine {
     this.companionShadow.position.set(this.companionPos.x, this.companionPos.y + 0.03, this.companionPos.z);
   }
 
+  private syncChildVisual(frame: number) {
+    const row = DIR_ROW[this.childDir];
+    this.childTex.offset.set(frame / 4, 1 - (row + 1) / 4);
+    this.childSprite.position.set(this.childPos.x, this.childPos.y + 0.78, this.childPos.z);
+    this.childShadow.position.set(this.childPos.x, this.childPos.y + 0.03, this.childPos.z);
+  }
+
   private updateSpriteLighting() {
     const pMat = this.playerSprite.material as THREE.SpriteMaterial;
     const cMat = this.companionSprite.material as THREE.SpriteMaterial;
+    const chMat = this.childSprite.material as THREE.SpriteMaterial;
     if (this.world.spriteTintAt) {
       this.world.spriteTintAt(this.playerPos.x, this.playerPos.z, this.tmpTint);
       pMat.color.copy(this.tmpTint);
@@ -413,9 +474,103 @@ export class GameEngine {
         this.world.spriteTintAt(this.companionPos.x, this.companionPos.z, this.tmpTint);
         cMat.color.copy(this.tmpTint);
       }
+      if (this.childMounted) {
+        this.world.spriteTintAt(this.childPos.x, this.childPos.z, this.tmpTint);
+        chMat.color.copy(this.tmpTint);
+      }
     } else {
       pMat.color.set('#ffffff');
       cMat.color.set('#ffffff');
+      chMat.color.set('#ffffff');
+    }
+  }
+
+  private sampleTrailAt(desiredGap: number, fallbackX: number, fallbackZ: number): { x: number; z: number } {
+    let accum = 0;
+    for (let i = this.trail.length - 1; i > 0; i--) {
+      const a = this.trail[i];
+      const b = this.trail[i - 1];
+      const seg = Math.hypot(a.x - b.x, a.z - b.z);
+      if (accum + seg >= desiredGap) {
+        const remain = desiredGap - accum;
+        const ratio = seg > 0.001 ? remain / seg : 0;
+        return { x: a.x + (b.x - a.x) * ratio, z: a.z + (b.z - a.z) * ratio };
+      }
+      accum += seg;
+    }
+    if (this.trail.length > 0) return { x: this.trail[0].x, z: this.trail[0].z };
+    return { x: fallbackX, z: fallbackZ };
+  }
+
+  private updateChild(dt: number) {
+    const state = useGame.getState();
+    const following = state.childFollowing;
+    const w = this.world;
+
+    if (!following) {
+      if (this.childMounted) {
+        w.scene.remove(this.childSprite, this.childShadow);
+        this.childMounted = false;
+      }
+      return;
+    }
+
+    if (!this.childMounted) {
+      if (this.activeScene === 'interior') {
+        this.childPos.set(-1.15, 0, -2.05);
+      } else {
+        this.childPos.set(this.playerPos.x - 1.0, this.playerPos.y, this.playerPos.z + 0.8);
+      }
+      this.childDir = 'down';
+      this.childWalkAnim = 0.85;
+      if (this.trail.length === 0) {
+        this.trail = [
+          { x: this.childPos.x, z: this.childPos.z },
+          { x: this.playerPos.x, z: this.playerPos.z },
+        ];
+      }
+      w.scene.add(this.childSprite, this.childShadow);
+      this.childMounted = true;
+      this.syncChildVisual(0);
+    }
+
+    // Jika Nanda tidak ikut, tetap rekam jejak Deca untuk Naca
+    if (!state.partnerFollowing) {
+      const last = this.trail[this.trail.length - 1];
+      if (!last || Math.hypot(this.playerPos.x - last.x, this.playerPos.z - last.z) >= 0.08) {
+        this.trail.push({ x: this.playerPos.x, z: this.playerPos.z });
+        if (this.trail.length > 160) this.trail.shift();
+      }
+    }
+
+    const desiredGap = this.companionMounted ? 2.45 : 1.3;
+    const target = this.sampleTrailAt(desiredGap, this.childPos.x, this.childPos.z);
+    const dx = target.x - this.childPos.x;
+    const dz = target.z - this.childPos.z;
+    const dist = Math.hypot(dx, dz);
+
+    if (dist > 0.14 && this.canControl()) {
+      const catchup = dist > 2.2 ? 1.15 : 0.98;
+      const move = Math.min(dist, MOVE_SPEED * catchup * dt);
+      this.childPos.x += (dx / dist) * move;
+      this.childPos.z += (dz / dist) * move;
+      this.childPos.y = w.groundHeight(this.childPos.x, this.childPos.z);
+      if (Math.abs(dx) > Math.abs(dz)) {
+        this.childDir = dx < 0 ? 'left' : 'right';
+      } else {
+        this.childDir = dz < 0 ? 'up' : 'down';
+      }
+      this.childWalkAnim += dt * 8.4;
+      this.syncChildVisual(Math.floor(this.childWalkAnim) % 4);
+    } else {
+      this.childWalkAnim = 0.85;
+      const px = this.playerPos.x - this.childPos.x;
+      const pz = this.playerPos.z - this.childPos.z;
+      if (Math.hypot(px, pz) > 0.25) {
+        this.childDir = Math.abs(px) > Math.abs(pz) ? (px < 0 ? 'left' : 'right') : pz >= 0 ? 'down' : 'up';
+      }
+      this.childPos.y = w.groundHeight(this.childPos.x, this.childPos.z);
+      this.syncChildVisual(0);
     }
   }
 
@@ -630,7 +785,7 @@ export class GameEngine {
       }
     }
 
-    // Cek juga Companion Nanda yang berjalan di belakang Deca (prioritas paling lembut agar tidak menutupi ayam/objek)
+    // Cek juga Companion Nanda & Naca yang berjalan di belakang Deca (prioritas lembut agar tidak menutupi objek)
     if (this.companionMounted) {
       const dist = Math.hypot(this.playerPos.x - this.companionPos.x, this.playerPos.z - this.companionPos.z);
       if (dist <= this.companionInteractable.radius) {
@@ -638,6 +793,16 @@ export class GameEngine {
         if (score < bestScore) {
           bestScore = score;
           best = this.companionInteractable;
+        }
+      }
+    }
+    if (this.childMounted) {
+      const dist = Math.hypot(this.playerPos.x - this.childPos.x, this.playerPos.z - this.childPos.z);
+      if (dist <= this.childInteractable.radius) {
+        const score = dist + 1.95;
+        if (score < bestScore) {
+          bestScore = score;
+          best = this.childInteractable;
         }
       }
     }
@@ -732,6 +897,19 @@ export class GameEngine {
           onShow: () => sfx.emoteReply(),
         });
       }
+      // Jika Naca berada di ruangan yang sama, Naca ikut membalas emote dengan ceria!
+      const childPresent = this.childMounted || this.activeScene === 'interior';
+      if (childPresent) {
+        const childReply: EmoteId = emote === 'music' ? 'smile' : emote;
+        this.emotes.spawn({
+          scene,
+          emote: childReply,
+          getAnchor: () => (this.childMounted ? this.childPos : INTERIOR_CHILD_POS),
+          heightOffset: 2.25,
+          baseScale: 0.78,
+          delay: 0.72,
+        });
+      }
     }
 
     if (s.fireworkSeq !== this.lastFwEmoteSeq) {
@@ -797,6 +975,7 @@ export class GameEngine {
 
     this.updateMovement(dt);
     this.updateCompanion(dt);
+    this.updateChild(dt);
     this.world.update(paused ? 0 : dt, this.worldTime, this.playerPos);
     this.updateEmotes(dt);
     this.updateSpriteLighting();
@@ -823,6 +1002,9 @@ export class GameEngine {
     (this.playerSprite.material as THREE.Material).dispose();
     this.companionTex.dispose();
     (this.companionSprite.material as THREE.Material).dispose();
+    this.childTex.dispose();
+    (this.childSprite.material as THREE.Material).dispose();
+    this.childShadow.geometry.dispose();
     this.playerShadow.geometry.dispose();
     (this.playerShadow.material as THREE.Material).dispose();
     Object.values(this.tex).forEach((t) => t.dispose());

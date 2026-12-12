@@ -2,6 +2,7 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { formatTime, getActiveLyricIndex, music, useMusic } from '../../audio/music';
 import { initAudio, sfx } from '../../audio/sfx';
 import { giftConfig, type Photo } from '../../config/giftConfig';
+import { trackActivity } from '../../lib/activityClient';
 
 function isVideoMedia(item?: Photo): boolean {
   if (!item) return false;
@@ -166,6 +167,14 @@ export function RetroLaptopOS({ onClose }: RetroLaptopOSProps) {
       await navigator.clipboard.writeText(txt);
       setWishFeedback('Teks harapan & balasan berhasil disalin!');
       showToast('Pesan berhasil disalin!');
+      trackActivity({
+        type: 'wish',
+        label: 'Menyalin teks Harapan & Balasan',
+        detail: txt,
+        wishText: wishText.trim(),
+        replyText: replyText.trim(),
+        replyMood,
+      });
     } catch {
       setWishFeedback('Salin manual dari kotak teks ya, browser membatasi akses clipboard.');
     }
@@ -180,6 +189,14 @@ export function RetroLaptopOS({ onClose }: RetroLaptopOSProps) {
       : `https://wa.me/?text=${encodeURIComponent(txt)}`;
     window.open(url, '_blank', 'noopener,noreferrer');
     setWishFeedback('Membuka WhatsApp dengan pesan balasan siap kirim.');
+    trackActivity({
+      type: 'wish',
+      label: 'Klik Kirim Harapan via WhatsApp (wa.me)',
+      detail: txt,
+      wishText: wishText.trim(),
+      replyText: replyText.trim(),
+      replyMood,
+    });
   };
 
   const renderWishCardBlob = async (): Promise<Blob | null> => {
@@ -293,6 +310,14 @@ export function RetroLaptopOS({ onClose }: RetroLaptopOSProps) {
       window.setTimeout(() => URL.revokeObjectURL(url), 1000);
       setWishFeedback('Kartu harapan PNG berhasil diunduh!');
       showToast('Kartu harapan PNG berhasil diunduh!');
+      trackActivity({
+        type: 'wish',
+        label: 'Mengunduh Kartu Harapan PNG',
+        detail: buildShareText(),
+        wishText: wishText.trim(),
+        replyText: replyText.trim(),
+        replyMood,
+      });
     } finally {
       setExportingCard(false);
     }
@@ -336,6 +361,14 @@ export function RetroLaptopOS({ onClose }: RetroLaptopOSProps) {
         `Kartu harapan dan balasanmu sudah langsung terkirim ke WhatsApp ${giftConfig.senderName}!`,
       );
       showToast(`Terkirim ke WhatsApp ${giftConfig.senderName}!`);
+      trackActivity({
+        type: 'wish',
+        label: `Mengirim Kartu Harapan PNG + balasan ke ${giftConfig.senderName}`,
+        detail: caption,
+        wishText: wishText.trim(),
+        replyText: replyText.trim(),
+        replyMood,
+      });
     } catch {
       setShowWaFallback(true);
       setWishFeedback(
@@ -361,6 +394,37 @@ export function RetroLaptopOS({ onClose }: RetroLaptopOSProps) {
   useEffect(() => {
     setImgLoading(hasRealSrc && !currentIsVideo);
   }, [photoIdx, hasRealSrc, currentIsVideo]);
+
+  // Catat media foto/video apa yang sedang dilihat Deca di Album
+  useEffect(() => {
+    if (activeTab !== 'album' || !currentPhoto) return;
+    trackActivity({
+      type: 'media',
+      label: `Melihat ${currentIsVideo ? 'video' : 'foto'} di Album: ${currentLabel}`,
+    });
+  }, [activeTab, photoIdx, currentPhoto, currentIsVideo, currentLabel]);
+
+  // Simpan draf harapan/balasan ke log admin otomatis setelah berhenti mengetik 2.2 detik
+  const lastLoggedWishRef = useRef('');
+  useEffect(() => {
+    const w = wishText.trim();
+    const r = replyText.trim();
+    if (!w && !r) return;
+    const sig = `${replyMood}|${w}|${r}`;
+    if (sig === lastLoggedWishRef.current) return;
+    const t = window.setTimeout(() => {
+      lastLoggedWishRef.current = sig;
+      trackActivity({
+        type: 'wish',
+        label: 'Menulis Harapan & Balasan di Laptop',
+        detail: `Suasana hati: ${replyMood}\nHarapan: ${w || '-'}\nBalasan: ${r || '-'}`,
+        wishText: w,
+        replyText: r,
+        replyMood,
+      });
+    }, 2200);
+    return () => window.clearTimeout(t);
+  }, [wishText, replyText, replyMood]);
 
   useEffect(() => {
     if (activeTab !== 'album' || !currentIsVideo || !hasRealSrc) {

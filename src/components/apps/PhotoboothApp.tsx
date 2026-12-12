@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { sfx } from '../../audio/sfx';
 import { giftConfig, type CharacterPalette } from '../../config/giftConfig';
+import { trackActivity } from '../../lib/activityClient';
 import { CELL_H, CELL_W, drawPose, POSES, type Pose } from '../../game/pixelSprites';
 import {
   drawPoseImage,
@@ -633,6 +634,10 @@ export function PhotoboothApp({ onClose }: PhotoboothAppProps) {
       a.download = isDuo ? 'photostrip-deca-nanda.png' : 'photostrip-taman-kecil.png';
       a.click();
       window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      trackActivity({
+        type: 'photobooth',
+        label: isDuo ? 'Mengunduh photostrip berdua bersama Nanda' : 'Mengunduh photostrip solo',
+      });
     }, 'image/png');
   };
 

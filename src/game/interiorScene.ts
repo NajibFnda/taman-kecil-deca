@@ -33,6 +33,7 @@ export function buildInteriorWorld(
   getStep: () => number,
   getCompleted: () => boolean,
   getPartnerFollowing: () => boolean,
+  getChildFollowing: () => boolean,
   getCatPetSeq: () => number,
 ): World {
   const scene = new THREE.Scene();
@@ -454,6 +455,34 @@ export function buildInteriorWorld(
   });
 
   // ------------------------------------------------------------------
+  // 7b. Avatar Naca (anak perempuan 6 tahun berhijab) di ruang tamu
+  // ------------------------------------------------------------------
+  const childFallback = createCharacterSheet(giftConfig.characters.player);
+  const childSpr = makeSprite(childFallback, 4, 4, 1.12, 1.68);
+  loadSpriteTextureInto(childSpr.tex, giftConfig.characters.childSpriteSheet, isDisposed);
+  childSpr.sprite.position.set(-1.15, 0.78, -2.05);
+  scene.add(childSpr.sprite);
+
+  const childShadowGeo = track(new THREE.CircleGeometry(0.34, 16));
+  childShadowGeo.rotateX(-Math.PI / 2);
+  const childShadowMat = track(
+    new THREE.MeshBasicMaterial({ color: '#1b1a18', transparent: true, opacity: 0.22, depthWrite: false }),
+  );
+  const childShadow = new THREE.Mesh(childShadowGeo, childShadowMat);
+  childShadow.position.set(-1.15, 0.03, -2.05);
+  scene.add(childShadow);
+
+  colliders.push({ ...boxAt(-1.15, -2.05, 0.62, 0.62), active: () => !getChildFollowing() });
+  interactables.push({
+    id: 'child',
+    pos: new THREE.Vector3(-1.15, 0, -2.05),
+    radius: 2.2,
+    markerHeight: 1.9,
+    hit: [childSpr.sprite],
+    active: () => !getChildFollowing(),
+  });
+
+  // ------------------------------------------------------------------
   // 8. Kucing Virtual "Mochi" jalan-jalan santai di ruang tamu
   // ------------------------------------------------------------------
   const catFallback = document.createElement('canvas');
@@ -544,6 +573,17 @@ export function buildInteriorWorld(
       const row = Math.abs(dx) > Math.abs(dz) ? (dx < 0 ? 2 : 3) : dz >= 0 ? 0 : 1;
       setSpriteCell(partnerSpr.tex, 0, row, 4, 4);
       partnerSpr.sprite.position.y = 1.1 + Math.sin(t * 2.5) * 0.025;
+    }
+
+    const childFollow = getChildFollowing();
+    childSpr.sprite.visible = !childFollow;
+    childShadow.visible = !childFollow;
+    if (!childFollow) {
+      const dx = player.x - -1.15;
+      const dz = player.z - -2.05;
+      const row = Math.abs(dx) > Math.abs(dz) ? (dx < 0 ? 2 : 3) : dz >= 0 ? 0 : 1;
+      setSpriteCell(childSpr.tex, 0, row, 4, 4);
+      childSpr.sprite.position.y = 0.78 + Math.sin(t * 3.1 + 0.8) * 0.024;
     }
 
     // Reaksi saat Deca mengklik / mengelus Mochi: loncat senang + gelembung hati 3D!
@@ -639,6 +679,8 @@ export function buildInteriorWorld(
       catSpr.sprite.material.dispose();
       partnerSpr.tex.dispose();
       partnerSpr.sprite.material.dispose();
+      childSpr.tex.dispose();
+      childSpr.sprite.material.dispose();
       disposables.forEach((d) => d.dispose());
     },
   };

@@ -134,7 +134,7 @@ export function FishingApp({ onClose }: FishingAppProps) {
     if (pos >= SWEET_MIN && pos <= SWEET_MAX) {
       sfx.catchGood();
       const item = riverCatches[Math.floor(Math.random() * riverCatches.length)];
-      recordFishCatch();
+      recordFishCatch(item.name);
       setLastCatch(item);
       setStatusMsg(`Dapat ${item.name}!`);
       setPhase('caught');

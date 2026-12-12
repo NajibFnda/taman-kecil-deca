@@ -163,9 +163,9 @@ export const giftConfig = {
 
   /** Dialog dengan pengirim di ruang tamu (Bab 5). */
   meetDialogue: [
-    `Akhirnya kamu sampai juga, ${RECIPIENT}.`,
-    'Aku udah nunggu dari tadi, tehnya sampai hampir dingin.',
-    'Sebelum yang lain, aku mau kamu baca ini dulu ya.',
+    `Akhirnya kamu sampai juga, sayaangg.`,
+    'Aku udah nunggu dari tadi loh, tehnya sampai hampir dingin.',
+    'Sebelum yang lain, aku mau kamu baca ini dulu yaa.',
   ],
   meetDialogueAction: 'Baca surat darinya',
 
@@ -316,11 +316,37 @@ export const giftConfig = {
     ],
   },
 
+  /** Karakter anak kecil perempuan (Naca, 6 tahun, berhijab) di ruang tamu. */
+  child: {
+    name: 'Naca',
+    age: 6,
+    linesBeforeComplete: [
+      `Hai Mama ${RECIPIENT}! Selamat ulang tahun yaaa!`,
+      `Papa ${SENDER} udah nunggu dari tadi tuh. Naca bantuin jaga kuenya biar nggak dijilat Mochi hihi.`,
+    ],
+    linesNeedPartner: [
+      'Naca juga pengen main ke taman lihat ayam sama bunga-bunga!',
+      `Tapi ajak Papa ${SENDER} jalan bareng dulu yuk (coba buka Sudut Foto di taman lalu ngobrol ke Papa), biar kita jalan-jalan bertiga!`,
+    ],
+    inviteLines: [
+      `Yeeey! Mama ${RECIPIENT} sama Papa ${SENDER} mau jalan-jalan ke taman ya?`,
+      'Naca boleh ikut jugaaa? Naca janji nggak lari-larian jauh kok!',
+    ],
+    inviteAction: 'Ajak Naca jalan-jalan bareng',
+    followingInside: [
+      'Horeee! Ayo keluar ke taman sekarang, Mama! Naca ikut jalan di belakang Papa ya!',
+    ],
+    followingGarden: [
+      'Wah tamannya luas banget! Naca senang banget bisa jalan-jalan bertiga sama Mama sama Papa!',
+    ],
+    fireworksLine: `Naca: "Waaah kembang apinya terang bangettt! Selamat ulang tahun Mama ${RECIPIENT}!"`,
+  },
+
   /** Reaksi saat menyalakan kembang api ulang tahun di langit taman. */
   fireworks: {
     switchedToNight: 'Langit diredupkan ke Malam biar kembang api ulang tahunnya makin berkilau!',
     launched: 'Duar! Kembang api ulang tahun menerangi langit taman untuk Deca!',
-    launchedWithPartner: `${SENDER}: "Selamat ulang tahun lagi ya, ${RECIPIENT}. Cantik banget kembang apinya!"`,
+    launchedWithPartner: `${SENDER}: "Selamat ulang tahun lagi ya, sayaangg. Cantik banget kembang apinya!"`,
   },
 
   /** Mini-game Mancing Santai di Sungai. */
@@ -455,12 +481,14 @@ export const giftConfig = {
     } as CharacterPalette,
     playerSpriteSheet: '/sprites/deca-sheet.png',
     partnerSpriteSheet: '/sprites/nanda-sheet.png',
+    childSpriteSheet: '/sprites/naca-sheet.png',
     vendorSpriteSheet: '/sprites/vendor-sheet.png',
     chickenSpriteSheet: '/sprites/chicken-sheet.png',
     catSpriteSheet: '/sprites/cat-sheet.png',
     portraits: {
       player: '/sprites/portraits/deca.png',
       partner: '/sprites/portraits/nanda.png',
+      child: '/sprites/portraits/naca.png',
       vendor: '/sprites/portraits/vendor.png',
       cat: '/sprites/portraits/cat.png',
     },
