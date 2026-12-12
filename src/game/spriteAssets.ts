@@ -33,6 +33,18 @@ export const NANDA_POSES: { id: NandaPose; label: string }[] = [
   ...NANDA_MANUAL_POSES,
 ];
 
+export type NacaManualPose = 'wave' | 'peace' | 'heart' | 'laugh' | 'jump' | 'shy';
+export type NacaPose = 'auto' | NacaManualPose;
+
+export const NACA_MANUAL_POSES: { id: NacaManualPose; label: string }[] = [
+  { id: 'wave', label: 'Melambai' },
+  { id: 'peace', label: 'Peace' },
+  { id: 'heart', label: 'Sayang' },
+  { id: 'laugh', label: 'Tertawa' },
+  { id: 'jump', label: 'Melompat' },
+  { id: 'shy', label: 'Malu' },
+];
+
 export interface PoseAssetSpec {
   url: string;
   flipX?: boolean;
@@ -181,6 +193,35 @@ export function getNandaPoseAssetSpec(nandaPose: NandaPose, decaPose: Pose, hold
   return { url: `/sprites/poses/nanda-${resolved}.png` };
 }
 
+/** Menyelesaikan pose Naca aktual saat mode Otomatis dipilih agar selaras dengan pose Deca. */
+export function resolveNacaPose(nacaPose: NacaPose, decaPose: Pose): NacaManualPose {
+  if (nacaPose !== 'auto') return nacaPose;
+  switch (decaPose) {
+    case 'love':
+      return 'heart';
+    case 'wave':
+      return 'wave';
+    case 'jump':
+    case 'fly':
+      return 'jump';
+    case 'smile':
+      return 'laugh';
+    case 'left':
+    case 'right':
+    case 'back':
+      return 'shy';
+    case 'walk':
+    case 'front':
+    default:
+      return 'peace';
+  }
+}
+
+export function getNacaPoseAssetSpec(nacaPose: NacaPose, decaPose: Pose): PoseAssetSpec {
+  const resolved = resolveNacaPose(nacaPose, decaPose);
+  return { url: `/sprites/poses/naca-${resolved}.png` };
+}
+
 export function getCachedPoseImage(url: string): HTMLImageElement | null {
   return imageCache.get(url) ?? null;
 }
@@ -264,6 +305,12 @@ const ALL_POSE_URLS = [
   '/sprites/poses/nanda-shy.png',
   '/sprites/poses/nanda-walk.png',
   '/sprites/poses/nanda-phone.png',
+  '/sprites/poses/naca-wave.png',
+  '/sprites/poses/naca-peace.png',
+  '/sprites/poses/naca-heart.png',
+  '/sprites/poses/naca-laugh.png',
+  '/sprites/poses/naca-jump.png',
+  '/sprites/poses/naca-shy.png',
 ];
 
 export function preloadAllPoseSprites(): Promise<void> {

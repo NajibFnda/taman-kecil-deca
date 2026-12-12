@@ -245,6 +245,7 @@ export const giftConfig = {
     title: 'Tiga Jepret, Satu Kenangan',
     footer: `Taman Kecil • ${RECIPIENT}`,
     footerDuo: `Taman Kecil • ${RECIPIENT} & ${SENDER}`,
+    footerTrio: `Taman Kecil • ${RECIPIENT}, Naca & ${SENDER}`,
   },
 
   arcade: {

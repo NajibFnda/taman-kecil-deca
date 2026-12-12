@@ -6,12 +6,17 @@ import { CELL_H, CELL_W, drawPose, POSES, type Pose } from '../../game/pixelSpri
 import {
   drawPoseImage,
   getCachedPoseImage,
+  getNacaPoseAssetSpec,
   getNandaPoseAssetSpec,
   getPoseAssetSpec,
   loadPoseImage,
+  NACA_MANUAL_POSES,
   NANDA_MANUAL_POSES,
   preloadAllPoseSprites,
+  resolveNacaPose,
   resolveNandaPose,
+  type NacaManualPose,
+  type NacaPose,
   type NandaManualPose,
   type NandaPose,
 } from '../../game/spriteAssets';
@@ -235,6 +240,86 @@ function NandaPoseThumb({ pose }: { pose: NandaManualPose }) {
   return <canvas ref={ref} width={64} height={88} className="mx-auto block h-16 w-12 object-contain" />;
 }
 
+function NacaPoseThumb({ pose }: { pose: NacaManualPose }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    let active = true;
+    const c = ref.current;
+    if (!c) return;
+    const ctx = c.getContext('2d');
+    if (!ctx) return;
+
+    const spec = getNacaPoseAssetSpec(pose, 'front');
+    const paint = (img: HTMLImageElement) => {
+      if (!active) return;
+      ctx.imageSmoothingEnabled = true;
+      ctx.clearRect(0, 0, c.width, c.height);
+      drawPoseImage(ctx, img, spec, 4, 4, c.width - 8, c.height - 6);
+    };
+    const cached = getCachedPoseImage(spec.url);
+    if (cached) {
+      paint(cached);
+    } else {
+      void loadPoseImage(spec.url).then((loaded) => {
+        if (loaded) paint(loaded);
+      });
+    }
+    return () => {
+      active = false;
+    };
+  }, [pose]);
+  return <canvas ref={ref} width={64} height={84} className="mx-auto block h-14 w-11 object-contain" />;
+}
+
+function TrioThumb({
+  pose,
+  outfit,
+  holdPhone,
+  nandaPose,
+  nacaPose,
+}: {
+  pose: Pose;
+  outfit: OutfitId;
+  holdPhone: boolean;
+  nandaPose: NandaPose;
+  nacaPose: NacaPose;
+}) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    let active = true;
+    const c = ref.current;
+    if (!c) return;
+    const ctx = c.getContext('2d');
+    if (!ctx) return;
+
+    const dSpec = getPoseAssetSpec(outfit, pose, holdPhone);
+    const nSpec = getNandaPoseAssetSpec(nandaPose, pose, holdPhone);
+    const chSpec = getNacaPoseAssetSpec(nacaPose, pose);
+
+    const paint = () => {
+      if (!active) return;
+      ctx.imageSmoothingEnabled = true;
+      ctx.clearRect(0, 0, c.width, c.height);
+      const dImg = getCachedPoseImage(dSpec.url);
+      const nImg = getCachedPoseImage(nSpec.url);
+      const chImg = getCachedPoseImage(chSpec.url);
+      if (dImg) drawPoseImage(ctx, dImg, dSpec, -2, 8, 42, 66);
+      if (nImg) drawPoseImage(ctx, nImg, nSpec, 42, 8, 42, 66);
+      if (chImg) drawPoseImage(ctx, chImg, chSpec, 23, 24, 36, 50);
+    };
+    paint();
+    void Promise.all([
+      loadPoseImage(dSpec.url),
+      loadPoseImage(nSpec.url),
+      loadPoseImage(chSpec.url),
+    ]).then(() => paint());
+    return () => {
+      active = false;
+    };
+  }, [pose, outfit, holdPhone, nandaPose, nacaPose]);
+  return <canvas ref={ref} width={84} height={80} className="mx-auto block h-16 w-[68px] object-contain" />;
+}
+
 function DuoThumb({
   pose,
   outfit,
@@ -289,18 +374,25 @@ function BgThumb({ theme }: { theme: BgTheme }) {
 
 export function PhotoboothApp({ onClose }: PhotoboothAppProps) {
   const partnerFollowing = useGame((s) => s.partnerFollowing);
+  const childFollowing = useGame((s) => s.childFollowing);
   const [step, setStep] = useState(0);
   const [mode, setMode] = useState<ModelMode>('avatar');
-  const [duoMode, setDuoMode] = useState<boolean>(() => partnerFollowing);
+  const [groupMode, setGroupMode] = useState<'trio' | 'duo' | 'solo'>(() =>
+    partnerFollowing && childFollowing ? 'trio' : partnerFollowing ? 'duo' : 'solo',
+  );
   const [outfit, setOutfit] = useState<OutfitId>('default');
   const [holdPhone, setHoldPhone] = useState(false);
   const [pose, setPose] = useState<Pose>('smile');
   const [nandaPose, setNandaPose] = useState<NandaPose>('auto');
+  const [nacaPose, setNacaPose] = useState<NacaPose>('auto');
   const [bgTheme, setBgTheme] = useState<BgTheme>('night');
   const [frameColor, setFrameColor] = useState<FrameColor>('terracotta');
 
   const activePalette = (OUTFIT_OPTIONS.find((o) => o.id === outfit) ?? OUTFIT_OPTIONS[0]).palette;
-  const isDuo = partnerFollowing && duoMode && mode === 'avatar';
+  const isTrio = partnerFollowing && childFollowing && groupMode === 'trio' && mode === 'avatar';
+  const isDuo = partnerFollowing && groupMode === 'duo' && mode === 'avatar';
+  const hasPartner = isTrio || isDuo;
+  const hasChild = isTrio || (!partnerFollowing && childFollowing && groupMode !== 'solo' && mode === 'avatar');
 
   const [camLoading, setCamLoading] = useState(false);
   const [camError, setCamError] = useState<string | null>(null);
@@ -329,6 +421,8 @@ export function PhotoboothApp({ onClose }: PhotoboothAppProps) {
   poseRef.current = pose;
   const nandaPoseRef = useRef<NandaPose>(nandaPose);
   nandaPoseRef.current = nandaPose;
+  const nacaPoseRef = useRef<NacaPose>(nacaPose);
+  nacaPoseRef.current = nacaPose;
   const holdPhoneRef = useRef(holdPhone);
   holdPhoneRef.current = holdPhone;
   const userPickedPose = useRef(false);
@@ -407,7 +501,44 @@ export function PhotoboothApp({ onClose }: PhotoboothAppProps) {
         const spec = getPoseAssetSpec(outfit, activePose, holdPhoneRef.current);
         const img = getCachedPoseImage(spec.url);
 
-        if (isDuo) {
+        if (isTrio) {
+          const nSpec = getNandaPoseAssetSpec(nandaPoseRef.current, activePose, holdPhoneRef.current);
+          const nImg = getCachedPoseImage(nSpec.url);
+          const chSpec = getNacaPoseAssetSpec(nacaPoseRef.current, activePose);
+          const chImg = getCachedPoseImage(chSpec.url);
+          const dw = 158;
+          const dh = 236;
+          const yPos = SHOT_H - dh - 20;
+          // Deca (kiri), Nanda (kanan), lalu Naca (di tengah depan!)
+          if (img) {
+            drawPoseImage(ctx, img, spec, -4, yPos, dw, dh);
+          } else {
+            const spr = drawPose(activePalette, activePose, { holdPhone: holdPhoneRef.current });
+            ctx.drawImage(spr, 0, 0, CELL_W, CELL_H, 8, yPos + 8, 134, 214);
+            void loadPoseImage(spec.url).then((loaded) => {
+              if (loaded) setSpriteReady((v) => v + 1);
+            });
+          }
+          if (nImg) {
+            drawPoseImage(ctx, nImg, nSpec, 166, yPos, dw, dh);
+          } else {
+            const nSpr = drawPose(giftConfig.characters.partner, 'smile');
+            ctx.drawImage(nSpr, 0, 0, CELL_W, CELL_H, 178, yPos + 8, 134, 214);
+            void loadPoseImage(nSpec.url).then((loaded) => {
+              if (loaded) setSpriteReady((v) => v + 1);
+            });
+          }
+          const chW = 128;
+          const chH = 172;
+          const chY = SHOT_H - chH - 12;
+          if (chImg) {
+            drawPoseImage(ctx, chImg, chSpec, Math.floor((SHOT_W - chW) / 2), chY, chW, chH);
+          } else {
+            void loadPoseImage(chSpec.url).then((loaded) => {
+              if (loaded) setSpriteReady((v) => v + 1);
+            });
+          }
+        } else if (isDuo) {
           const nSpec = getNandaPoseAssetSpec(nandaPoseRef.current, activePose, holdPhoneRef.current);
           const nImg = getCachedPoseImage(nSpec.url);
           const dw = 188;
@@ -472,7 +603,7 @@ export function PhotoboothApp({ onClose }: PhotoboothAppProps) {
         }
       }
     },
-    [bgTheme, mode, outfit, activePalette, isDuo],
+    [bgTheme, mode, outfit, activePalette, isDuo, isTrio],
   );
 
   // Pratinjau langsung pada langkah 1 & 2
@@ -489,7 +620,7 @@ export function PhotoboothApp({ onClose }: PhotoboothAppProps) {
     };
     render();
     return () => window.cancelAnimationFrame(raf);
-  }, [step, mode, bgTheme, pose, nandaPose, duoMode, outfit, holdPhone, spriteReady, drawShotFrame]);
+  }, [step, mode, bgTheme, pose, nandaPose, nacaPose, groupMode, outfit, holdPhone, spriteReady, drawShotFrame]);
 
   // Render strip foto 3 jepretan di langkah 3
   useEffect(() => {
@@ -549,12 +680,20 @@ export function PhotoboothApp({ onClose }: PhotoboothAppProps) {
 
       ctx.fillStyle = frame.text;
       ctx.textAlign = 'center';
-      ctx.font = 'bold 12px "Press Start 2P", monospace';
-      ctx.fillText(isDuo ? giftConfig.photobooth.footerDuo : giftConfig.photobooth.footer, totalW / 2, totalH - 40);
+      ctx.font = 'bold 11px "Press Start 2P", monospace';
+      ctx.fillText(
+        isTrio
+          ? giftConfig.photobooth.footerTrio
+          : isDuo
+            ? giftConfig.photobooth.footerDuo
+            : giftConfig.photobooth.footer,
+        totalW / 2,
+        totalH - 40,
+      );
       ctx.font = '600 13px "Plus Jakarta Sans", sans-serif';
       ctx.fillText(dateStr, totalW / 2, totalH - 18);
     });
-  }, [step, shots, frameColor, isDuo]);
+  }, [step, shots, frameColor, isDuo, isTrio]);
 
   const cancelCapture = () => {
     clearTimers();
@@ -631,12 +770,20 @@ export function PhotoboothApp({ onClose }: PhotoboothAppProps) {
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = isDuo ? 'photostrip-deca-nanda.png' : 'photostrip-taman-kecil.png';
+      a.download = isTrio
+        ? 'photostrip-keluarga-deca-naca-nanda.png'
+        : isDuo
+          ? 'photostrip-deca-nanda.png'
+          : 'photostrip-taman-kecil.png';
       a.click();
       window.setTimeout(() => URL.revokeObjectURL(url), 1000);
       trackActivity({
         type: 'photobooth',
-        label: isDuo ? 'Mengunduh photostrip berdua bersama Nanda' : 'Mengunduh photostrip solo',
+        label: isTrio
+          ? 'Mengunduh photostrip bertiga bersama Nanda & Naca'
+          : isDuo
+            ? 'Mengunduh photostrip berdua bersama Nanda'
+            : 'Mengunduh photostrip solo',
       });
     }, 'image/png');
   };
@@ -675,18 +822,56 @@ export function PhotoboothApp({ onClose }: PhotoboothAppProps) {
       {/* LANGKAH 1: PILIH MODEL (frame_08) */}
       {step === 0 && (
         <div className="space-y-4">
-          <div className={`grid grid-cols-1 gap-3 ${partnerFollowing ? 'sm:grid-cols-3' : 'sm:grid-cols-2'}`}>
-            {partnerFollowing && (
+          <div
+            className={`grid grid-cols-1 gap-3 ${
+              partnerFollowing && childFollowing
+                ? 'sm:grid-cols-2 lg:grid-cols-4'
+                : partnerFollowing
+                  ? 'sm:grid-cols-3'
+                  : 'sm:grid-cols-2'
+            }`}
+          >
+            {partnerFollowing && childFollowing && (
               <button
                 type="button"
                 data-autofocus
-                aria-pressed={mode === 'avatar' && duoMode}
+                aria-pressed={isTrio}
                 onClick={() => {
                   sfx.click();
                   setMode('avatar');
-                  setDuoMode(true);
+                  setGroupMode('trio');
                 }}
-                className={`pixel-btn justify-start !px-3.5 !py-3 text-left ${mode === 'avatar' && duoMode ? 'gold' : ''}`}
+                className={`pixel-btn justify-start !px-3 !py-3 text-left ${isTrio ? 'gold' : ''}`}
+              >
+                <span className="shrink-0 rounded-[2px] border-2 border-ink bg-parchment p-1">
+                  <TrioThumb
+                    pose={pose}
+                    outfit={outfit}
+                    holdPhone={holdPhone}
+                    nandaPose={nandaPose}
+                    nacaPose={nacaPose}
+                  />
+                </span>
+                <span className="min-w-0">
+                  <span className="block font-pixel text-[11px]">Foto Bertiga</span>
+                  <span className="mt-1 block font-read text-xs font-normal text-ink-soft">
+                    {giftConfig.recipientName}, {giftConfig.child.name} di tengah, &amp; {giftConfig.senderName}!
+                  </span>
+                </span>
+              </button>
+            )}
+
+            {partnerFollowing && (
+              <button
+                type="button"
+                data-autofocus={!childFollowing ? true : undefined}
+                aria-pressed={isDuo}
+                onClick={() => {
+                  sfx.click();
+                  setMode('avatar');
+                  setGroupMode('duo');
+                }}
+                className={`pixel-btn justify-start !px-3.5 !py-3 text-left ${isDuo ? 'gold' : ''}`}
               >
                 <span className="shrink-0 rounded-[2px] border-2 border-ink bg-parchment p-1">
                   <DuoThumb pose={pose} outfit={outfit} holdPhone={holdPhone} nandaPose={nandaPose} />
@@ -703,13 +888,15 @@ export function PhotoboothApp({ onClose }: PhotoboothAppProps) {
             <button
               type="button"
               data-autofocus={!partnerFollowing ? true : undefined}
-              aria-pressed={mode === 'avatar' && !isDuo}
+              aria-pressed={mode === 'avatar' && !hasPartner && !hasChild}
               onClick={() => {
                 sfx.click();
                 setMode('avatar');
-                setDuoMode(false);
+                setGroupMode('solo');
               }}
-              className={`pixel-btn justify-start !px-4 !py-3 text-left ${mode === 'avatar' && !isDuo ? 'gold' : ''}`}
+              className={`pixel-btn justify-start !px-4 !py-3 text-left ${
+                mode === 'avatar' && !hasPartner && !hasChild ? 'gold' : ''
+              }`}
             >
               <span className="shrink-0 rounded-[2px] border-2 border-ink bg-parchment p-1">
                 <PoseThumb pose={pose} outfit={outfit} palette={activePalette} holdPhone={holdPhone} />
@@ -954,7 +1141,7 @@ export function PhotoboothApp({ onClose }: PhotoboothAppProps) {
               <div className="rounded-[2px] border-2 border-ink/25 bg-parchment-deep/55 p-3">
                 <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                   <p className="font-silk text-xs font-bold text-ink">
-                    {isDuo ? `Gaya ${giftConfig.recipientName}` : 'Gaya Pose'}
+                    {hasPartner ? `Gaya ${giftConfig.recipientName}` : 'Gaya Pose'}
                   </p>
                   <button
                     type="button"
@@ -996,11 +1183,11 @@ export function PhotoboothApp({ onClose }: PhotoboothAppProps) {
                   })}
                 </div>
 
-                {isDuo && (
+                {hasPartner && (
                   <div className="mt-3 border-t-2 border-ink/15 pt-3">
                     <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                       <p className="font-silk text-xs font-bold text-ink">
-                        Gaya {giftConfig.senderName} (Berdua)
+                        Gaya {giftConfig.senderName} ({isTrio ? 'Bertiga' : 'Berdua'})
                       </p>
                       <button
                         type="button"
@@ -1039,6 +1226,56 @@ export function PhotoboothApp({ onClose }: PhotoboothAppProps) {
                             <NandaPoseThumb pose={np.id} />
                             <span className="mt-0.5 truncate w-full text-center font-silk text-[9px] text-ink">
                               {np.label}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {isTrio && (
+                  <div className="mt-3 border-t-2 border-ink/15 pt-3">
+                    <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                      <p className="font-silk text-xs font-bold text-ink">
+                        Gaya {giftConfig.child.name} (Di Tengah)
+                      </p>
+                      <button
+                        type="button"
+                        aria-pressed={nacaPose === 'auto'}
+                        onClick={() => {
+                          sfx.click();
+                          setNacaPose('auto');
+                        }}
+                        className={`pixel-btn !min-h-[44px] !px-2.5 !py-1 text-[10px] ${nacaPose === 'auto' ? 'gold' : ''}`}
+                      >
+                        {nacaPose === 'auto' ? '✓ Otomatis' : 'Otomatis'}
+                      </button>
+                    </div>
+                    <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-6">
+                      {NACA_MANUAL_POSES.map((cp) => {
+                        const sel = nacaPose === cp.id;
+                        const autoActive = nacaPose === 'auto' && resolveNacaPose('auto', pose) === cp.id;
+                        return (
+                          <button
+                            key={cp.id}
+                            type="button"
+                            aria-pressed={sel}
+                            onClick={() => {
+                              sfx.click();
+                              setNacaPose(cp.id);
+                            }}
+                            className={`flex min-h-[44px] flex-col items-center rounded-[2px] border-2 p-1.5 ${
+                              sel
+                                ? 'border-terracotta bg-gold/45 shadow-[2px_2px_0_#2b2118]'
+                                : autoActive
+                                  ? 'border-terracotta/80 bg-gold/20'
+                                  : 'border-ink bg-parchment hover:bg-[#fffdf7]'
+                            }`}
+                          >
+                            <NacaPoseThumb pose={cp.id} />
+                            <span className="mt-0.5 truncate w-full text-center font-silk text-[9px] text-ink">
+                              {cp.label}
                             </span>
                           </button>
                         );
