@@ -4,7 +4,11 @@ import { setSfxEnabled, sfx } from '../../audio/sfx';
 import { useGame } from '../../state/gameStore';
 import { Modal } from '../ui/Modal';
 
-export function HelpModal() {
+interface HelpModalProps {
+  onLockGate?: () => void;
+}
+
+export function HelpModal({ onLockGate }: HelpModalProps) {
   const closeModal = useGame((s) => s.closeModal);
   const soundOn = useGame((s) => s.soundOn);
   const setSoundOn = useGame((s) => s.setSoundOn);
@@ -114,9 +118,24 @@ export function HelpModal() {
             </div>
           )}
 
-          <button type="button" data-autofocus onClick={closeModal} className="pixel-btn">
-            Tutup
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            {onLockGate && (
+              <button
+                type="button"
+                onClick={() => {
+                  sfx.click();
+                  closeModal();
+                  onLockGate();
+                }}
+                className="pixel-btn"
+              >
+                Keluar (Kunci Gerbang)
+              </button>
+            )}
+            <button type="button" data-autofocus onClick={closeModal} className="pixel-btn">
+              Tutup
+            </button>
+          </div>
         </section>
       </div>
     </Modal>

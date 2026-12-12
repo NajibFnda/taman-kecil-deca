@@ -295,3 +295,19 @@ export function SparkleEmoteIcon({ className = '', size = 18 }: IconProps) {
     </svg>
   );
 }
+
+export function LockIcon({ className = '', size = 18 }: IconProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 16 16" shapeRendering="crispEdges" aria-hidden="true" className={className}>
+      <rect x="5" y="2" width="6" height="2" fill="#2b2118" />
+      <rect x="4" y="4" width="2" height="3" fill="#2b2118" />
+      <rect x="10" y="4" width="2" height="3" fill="#2b2118" />
+      <rect x="3" y="7" width="10" height="7" fill="#e8b04a" />
+      <rect x="3" y="7" width="10" height="1" fill="#2b2118" />
+      <rect x="3" y="13" width="10" height="1" fill="#2b2118" />
+      <rect x="2" y="8" width="1" height="5" fill="#2b2118" />
+      <rect x="13" y="8" width="1" height="5" fill="#2b2118" />
+      <rect x="7" y="9" width="2" height="3" fill="#2b2118" />
+    </svg>
+  );
+}

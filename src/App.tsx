@@ -103,6 +103,7 @@ export function App() {
   );
 
   const handleLockGate = useCallback(() => {
+    music.pause();
     clearGateSession();
     resetGiftConfigToPublic();
     music.setSongs(giftConfig.songs);
@@ -180,7 +181,7 @@ export function App() {
           {/* HUD Atas: Pelacak Petualangan & Tombol Aksi Cepat */}
           <header className="pointer-events-none fixed inset-x-0 top-0 z-20 flex items-start justify-between gap-2 p-2.5 sm:p-4 pt-[max(0.625rem,env(safe-area-inset-top))]">
             <QuestTracker />
-            <TopControls />
+            <TopControls onLockGate={handleLockGate} />
           </header>
 
           {/* Emote Cepat (1-4) untuk Deca & balasan otomatis Nanda */}
@@ -216,7 +217,7 @@ export function App() {
           {modal === 'letter' && <LetterModal isVisitor={isVisitor} onRequestUnlock={handleLockGate} />}
           {modal === 'candle' && <CandleModal />}
           {modal === 'celebration' && <CelebrationModal />}
-          {modal === 'help' && <HelpModal />}
+          {modal === 'help' && <HelpModal onLockGate={handleLockGate} />}
           {modal === 'laptop' && (
             <RetroLaptopOS onClose={closeModal} isVisitor={isVisitor} onRequestUnlock={handleLockGate} />
           )}

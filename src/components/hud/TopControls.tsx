@@ -5,13 +5,18 @@ import {
   FireworkIcon,
   HelpIcon,
   LaptopIcon,
+  LockIcon,
   MusicIcon,
   PausePlayIcon,
   SoundIcon,
   TimeOfDayIcon,
 } from '../modals/PixelIcons';
 
-export function TopControls() {
+interface TopControlsProps {
+  onLockGate?: () => void;
+}
+
+export function TopControls({ onLockGate }: TopControlsProps) {
   const started = useGame((s) => s.started);
   const completed = useGame((s) => s.completed);
   const partnerFollowing = useGame((s) => s.partnerFollowing);
@@ -170,6 +175,21 @@ export function TopControls() {
       >
         <HelpIcon size={18} />
       </button>
+
+      {onLockGate && (
+        <button
+          type="button"
+          onClick={() => {
+            sfx.click();
+            onLockGate();
+          }}
+          aria-label="Keluar dan kunci gerbang"
+          title="Keluar / Kunci Gerbang"
+          className="pixel-btn pixel-icon-btn"
+        >
+          <LockIcon size={18} />
+        </button>
+      )}
     </nav>
   );
 }
