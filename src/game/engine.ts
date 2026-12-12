@@ -66,6 +66,9 @@ export class GameEngine {
   private lastFwEmoteSeq = 0;
   private lastChickenEmoteSeq = 0;
   private lastCatEmoteSeq = 0;
+  private lastFaceCameraSeq = 0;
+  private faceCameraLock = false;
+  private formationSide: 1 | -1 = 1;
 
   private keys = new Set<string>();
   private joy = { x: 0, y: 0 };
@@ -231,30 +234,17 @@ export class GameEngine {
     this.trail = [{ x: sp.x, z: sp.z }];
     this.syncPlayerVisual(0);
 
-    // Jika Nanda sedang mengikuti Deca, ikut pindahkan ke scene baru tepat di belakang/samping Deca
-    if (useGame.getState().partnerFollowing) {
-      const offX = sp.dir === 'left' ? 1.15 : sp.dir === 'right' ? -1.15 : 1.05;
-      const offZ = sp.dir === 'up' ? 0.55 : sp.dir === 'down' ? -0.55 : 0.2;
-      const cx = THREE.MathUtils.clamp(sp.x + offX, w.bounds.minX + 0.5, w.bounds.maxX - 0.5);
-      const cz = THREE.MathUtils.clamp(sp.z + offZ, w.bounds.minZ + 0.5, w.bounds.maxZ - 0.5);
-      this.companionPos.set(cx, w.groundHeight(cx, cz), cz);
-      this.companionDir = sp.dir;
-      this.companionWalkAnim = 0.85;
-      this.trail = [
-        { x: cx, z: cz },
-        { x: sp.x, z: sp.z },
-      ];
-      w.scene.add(this.companionSprite, this.companionShadow);
-      this.companionMounted = true;
-      this.syncCompanionVisual(0);
-    }
+    // Jika Nanda dan/atau Naca sedang mengikuti Deca, susun sejajar rapi (Naca di tengah saat bertiga!)
+    const st = useGame.getState();
+    this.faceCameraLock = false;
+    const bothFollow = st.partnerFollowing && st.childFollowing;
+    const spawnSide: 1 | -1 = sp.x > w.bounds.maxX - 2.4 ? -1 : 1;
+    this.formationSide = spawnSide;
 
-    // Jika Naca juga sedang ikut jalan-jalan, ikut pindahkan di belakang Nanda/Deca
-    if (useGame.getState().childFollowing) {
-      const offX = sp.dir === 'left' ? 1.95 : sp.dir === 'right' ? -1.95 : -1.05;
-      const offZ = sp.dir === 'up' ? 0.95 : sp.dir === 'down' ? -0.95 : 0.45;
-      const nx = THREE.MathUtils.clamp(sp.x + offX, w.bounds.minX + 0.5, w.bounds.maxX - 0.5);
-      const nz = THREE.MathUtils.clamp(sp.z + offZ, w.bounds.minZ + 0.5, w.bounds.maxZ - 0.5);
+    if (st.childFollowing) {
+      const childGap = bothFollow ? 0.88 : 0.96;
+      const nx = THREE.MathUtils.clamp(sp.x + spawnSide * childGap, w.bounds.minX + 0.5, w.bounds.maxX - 0.5);
+      const nz = THREE.MathUtils.clamp(sp.z + 0.04, w.bounds.minZ + 0.5, w.bounds.maxZ - 0.5);
       this.childPos.set(nx, w.groundHeight(nx, nz), nz);
       this.childDir = sp.dir;
       this.childWalkAnim = 0.85;
@@ -262,6 +252,19 @@ export class GameEngine {
       w.scene.add(this.childSprite, this.childShadow);
       this.childMounted = true;
       this.syncChildVisual(0);
+    }
+
+    if (st.partnerFollowing) {
+      const partnerGap = bothFollow ? 1.76 : 1.08;
+      const cx = THREE.MathUtils.clamp(sp.x + spawnSide * partnerGap, w.bounds.minX + 0.5, w.bounds.maxX - 0.5);
+      const cz = THREE.MathUtils.clamp(sp.z, w.bounds.minZ + 0.5, w.bounds.maxZ - 0.5);
+      this.companionPos.set(cx, w.groundHeight(cx, cz), cz);
+      this.companionDir = sp.dir;
+      this.companionWalkAnim = 0.85;
+      this.trail.unshift({ x: cx, z: cz });
+      w.scene.add(this.companionSprite, this.companionShadow);
+      this.companionMounted = true;
+      this.syncCompanionVisual(0);
     }
 
     if (snapCamera) {
@@ -279,6 +282,7 @@ export class GameEngine {
     if (Math.abs(x) > 0.08 || Math.abs(y) > 0.08) {
       this.walkTarget = null;
       this.pendingInteract = null;
+      this.faceCameraLock = false;
     }
   }
 
@@ -329,6 +333,7 @@ export class GameEngine {
       this.keys.add(code);
       this.walkTarget = null;
       this.pendingInteract = null;
+      this.faceCameraLock = false;
       return;
     }
 
@@ -349,6 +354,15 @@ export class GameEngine {
     if (emoteKeys[code]) {
       e.preventDefault();
       useGame.getState().triggerEmote(emoteKeys[code]);
+      return;
+    }
+
+    if (code === 'KeyC') {
+      const st = useGame.getState();
+      if (st.partnerFollowing || st.childFollowing) {
+        e.preventDefault();
+        st.triggerFaceCamera();
+      }
     }
   };
 
@@ -412,6 +426,7 @@ export class GameEngine {
       const pt = groundHits[0].point;
       this.walkTarget = new THREE.Vector3(pt.x, 0, pt.z);
       this.pendingInteract = null;
+      this.faceCameraLock = false;
     }
   };
 
@@ -502,24 +517,77 @@ export class GameEngine {
     return { x: fallbackX, z: fallbackZ };
   }
 
-  private updateChild(dt: number) {
+  private canStandAt(x: number, z: number): boolean {
+    const w = this.world;
+    if (x < w.bounds.minX + 0.25 || x > w.bounds.maxX - 0.25 || z < w.bounds.minZ + 0.25 || z > w.bounds.maxZ - 0.25) {
+      return false;
+    }
+    const y = w.groundHeight(x, z);
+    return !this.blocked(x, z, y);
+  }
+
+  private pickSideOffset(gaps: number[]): 1 | -1 | 0 {
+    const check = (side: 1 | -1) =>
+      gaps.every((g) => this.canStandAt(this.playerPos.x + side * g, this.playerPos.z));
+    if (check(this.formationSide)) return this.formationSide;
+    const alt: 1 | -1 = this.formationSide === 1 ? -1 : 1;
+    if (check(alt)) {
+      this.formationSide = alt;
+      return alt;
+    }
+    return 0;
+  }
+
+  private updateFamily(dt: number) {
     const state = useGame.getState();
-    const following = state.childFollowing;
     const w = this.world;
 
-    if (!following) {
+    // Deteksi tombol Hadap Kamera: bariskan semua karakter sebelahan & menghadap depan
+    if (state.faceCameraSeq !== this.lastFaceCameraSeq) {
+      this.lastFaceCameraSeq = state.faceCameraSeq;
+      this.faceCameraLock = true;
+      this.walkTarget = null;
+      this.pendingInteract = null;
+      this.playerDir = 'down';
+      this.syncPlayerVisual(0);
+    }
+
+    // Mount / unmount Nanda
+    if (!state.partnerFollowing) {
+      if (this.companionMounted) {
+        w.scene.remove(this.companionSprite, this.companionShadow);
+        this.companionMounted = false;
+      }
+    } else if (!this.companionMounted) {
+      if (this.activeScene === 'interior') {
+        this.companionPos.set(0.35, 0, -2.05);
+      } else {
+        this.companionPos.set(this.playerPos.x + 1.08, this.playerPos.y, this.playerPos.z);
+      }
+      this.companionDir = 'down';
+      this.companionWalkAnim = 0.85;
+      if (this.trail.length === 0) {
+        this.trail = [
+          { x: this.companionPos.x, z: this.companionPos.z },
+          { x: this.playerPos.x, z: this.playerPos.z },
+        ];
+      }
+      w.scene.add(this.companionSprite, this.companionShadow);
+      this.companionMounted = true;
+      this.syncCompanionVisual(0);
+    }
+
+    // Mount / unmount Naca
+    if (!state.childFollowing) {
       if (this.childMounted) {
         w.scene.remove(this.childSprite, this.childShadow);
         this.childMounted = false;
       }
-      return;
-    }
-
-    if (!this.childMounted) {
+    } else if (!this.childMounted) {
       if (this.activeScene === 'interior') {
         this.childPos.set(-1.15, 0, -2.05);
       } else {
-        this.childPos.set(this.playerPos.x - 1.0, this.playerPos.y, this.playerPos.z + 0.8);
+        this.childPos.set(this.playerPos.x + 0.88, this.playerPos.y, this.playerPos.z + 0.04);
       }
       this.childDir = 'down';
       this.childWalkAnim = 0.85;
@@ -534,136 +602,112 @@ export class GameEngine {
       this.syncChildVisual(0);
     }
 
-    // Jika Nanda tidak ikut, tetap rekam jejak Deca untuk Naca
-    if (!state.partnerFollowing) {
-      const last = this.trail[this.trail.length - 1];
-      if (!last || Math.hypot(this.playerPos.x - last.x, this.playerPos.z - last.z) >= 0.08) {
-        this.trail.push({ x: this.playerPos.x, z: this.playerPos.z });
-        if (this.trail.length > 160) this.trail.shift();
-      }
-    }
-
-    const desiredGap = this.companionMounted ? 2.45 : 1.3;
-    const target = this.sampleTrailAt(desiredGap, this.childPos.x, this.childPos.z);
-    const dx = target.x - this.childPos.x;
-    const dz = target.z - this.childPos.z;
-    const dist = Math.hypot(dx, dz);
-
-    if (dist > 0.14 && this.canControl()) {
-      const catchup = dist > 2.2 ? 1.15 : 0.98;
-      const move = Math.min(dist, MOVE_SPEED * catchup * dt);
-      this.childPos.x += (dx / dist) * move;
-      this.childPos.z += (dz / dist) * move;
-      this.childPos.y = w.groundHeight(this.childPos.x, this.childPos.z);
-      if (Math.abs(dx) > Math.abs(dz)) {
-        this.childDir = dx < 0 ? 'left' : 'right';
-      } else {
-        this.childDir = dz < 0 ? 'up' : 'down';
-      }
-      this.childWalkAnim += dt * 8.4;
-      this.syncChildVisual(Math.floor(this.childWalkAnim) % 4);
-    } else {
-      this.childWalkAnim = 0.85;
-      const px = this.playerPos.x - this.childPos.x;
-      const pz = this.playerPos.z - this.childPos.z;
-      if (Math.hypot(px, pz) > 0.25) {
-        this.childDir = Math.abs(px) > Math.abs(pz) ? (px < 0 ? 'left' : 'right') : pz >= 0 ? 'down' : 'up';
-      }
-      this.childPos.y = w.groundHeight(this.childPos.x, this.childPos.z);
-      this.syncChildVisual(0);
-    }
-  }
-
-  private updateCompanion(dt: number) {
-    const following = useGame.getState().partnerFollowing;
-    const w = this.world;
-
-    if (!following) {
-      if (this.companionMounted) {
-        w.scene.remove(this.companionSprite, this.companionShadow);
-        this.companionMounted = false;
-      }
+    if (!this.companionMounted && !this.childMounted) {
+      this.faceCameraLock = false;
       return;
     }
 
-    // Baru saja diajak mengikuti: munculkan tepat dari posisi Nanda di ruang tamu (tanpa teleport)
-    if (!this.companionMounted) {
-      if (this.activeScene === 'interior') {
-        this.companionPos.set(0.35, 0, -2.05);
-      } else {
-        this.companionPos.set(this.playerPos.x + 1.0, this.playerPos.y, this.playerPos.z + 0.5);
-      }
-      this.companionDir = 'down';
-      this.companionWalkAnim = 0.85;
-      this.trail = [
-        { x: this.companionPos.x, z: this.companionPos.z },
-        { x: this.playerPos.x, z: this.playerPos.z },
-      ];
-      w.scene.add(this.companionSprite, this.companionShadow);
-      this.companionMounted = true;
-      this.syncCompanionVisual(0);
-    }
-
-    // Catat jejak langkah Deca (breadcrumb) agar Nanda mulus melewati meja, tangga, dan jembatan
+    // Catat jejak langkah Deca (breadcrumb) untuk jalan menyamping & area sempit
     const last = this.trail[this.trail.length - 1];
     if (!last || Math.hypot(this.playerPos.x - last.x, this.playerPos.z - last.z) >= 0.08) {
       this.trail.push({ x: this.playerPos.x, z: this.playerPos.z });
-      if (this.trail.length > 140) this.trail.shift();
+      if (this.trail.length > 160) this.trail.shift();
     }
 
-    // Cari titik target pada jejak ~1.35m di belakang Deca
-    let targetX = this.companionPos.x;
-    let targetZ = this.companionPos.z;
-    let accum = 0;
-    const desiredGap = 1.35;
-    let found = false;
-    for (let i = this.trail.length - 1; i > 0; i--) {
-      const a = this.trail[i];
-      const b = this.trail[i - 1];
-      const seg = Math.hypot(a.x - b.x, a.z - b.z);
-      if (accum + seg >= desiredGap) {
-        const remain = desiredGap - accum;
-        const ratio = seg > 0.001 ? remain / seg : 0;
-        targetX = a.x + (b.x - a.x) * ratio;
-        targetZ = a.z + (b.z - a.z) * ratio;
-        found = true;
-        break;
-      }
-      accum += seg;
-    }
-    if (!found && this.trail.length > 0) {
-      targetX = this.trail[0].x;
-      targetZ = this.trail[0].z;
-    }
+    const both = this.companionMounted && this.childMounted;
+    // Saat jalan ke depan/belakang (down/up) atau saat Hadap Kamera aktif -> formasi sebelahan (Naca di tengah!)
+    const wantSideBySide =
+      this.faceCameraLock || this.playerDir === 'down' || this.playerDir === 'up';
+    const side: 1 | -1 | 0 = wantSideBySide
+      ? this.pickSideOffset(both ? [0.88, 1.76] : this.childMounted ? [0.95] : [1.08])
+      : 0;
 
-    const dx = targetX - this.companionPos.x;
-    const dz = targetZ - this.companionPos.z;
-    const dist = Math.hypot(dx, dz);
+    // 1. Hitung target Naca (SAAT BERTIGA SELALU DI TENGAH antara Deca & Nanda!)
+    if (this.childMounted) {
+      const target =
+        side !== 0
+          ? { x: this.playerPos.x + side * (both ? 0.88 : 0.95), z: this.playerPos.z + 0.04 }
+          : this.sampleTrailAt(1.05, this.childPos.x, this.childPos.z);
 
-    if (dist > 0.12 && this.canControl()) {
-      const catchup = dist > 2.0 ? 1.14 : 0.98;
-      const move = Math.min(dist, MOVE_SPEED * catchup * dt);
-      this.companionPos.x += (dx / dist) * move;
-      this.companionPos.z += (dz / dist) * move;
-      this.companionPos.y = w.groundHeight(this.companionPos.x, this.companionPos.z);
+      const dx = target.x - this.childPos.x;
+      const dz = target.z - this.childPos.z;
+      const dist = Math.hypot(dx, dz);
 
-      if (Math.abs(dx) > Math.abs(dz)) {
-        this.companionDir = dx < 0 ? 'left' : 'right';
+      if (dist > 0.11 && this.canControl()) {
+        const catchup = dist > 1.8 ? 1.24 : 1.04;
+        const move = Math.min(dist, MOVE_SPEED * catchup * dt);
+        this.childPos.x += (dx / dist) * move;
+        this.childPos.z += (dz / dist) * move;
+        this.childPos.y = w.groundHeight(this.childPos.x, this.childPos.z);
+        if (side !== 0 && dist < 0.7 && (this.playerDir === 'down' || this.playerDir === 'up')) {
+          this.childDir = this.faceCameraLock ? 'down' : this.playerDir;
+        } else if (Math.abs(dx) > Math.abs(dz)) {
+          this.childDir = dx < 0 ? 'left' : 'right';
+        } else {
+          this.childDir = dz < 0 ? 'up' : 'down';
+        }
+        this.childWalkAnim += dt * 8.4;
+        this.syncChildVisual(Math.floor(this.childWalkAnim) % 4);
       } else {
-        this.companionDir = dz < 0 ? 'up' : 'down';
+        this.childWalkAnim = 0.85;
+        if (this.faceCameraLock) {
+          this.childDir = 'down';
+        } else if (side !== 0) {
+          this.childDir = this.playerDir;
+        } else {
+          const px = this.playerPos.x - this.childPos.x;
+          const pz = this.playerPos.z - this.childPos.z;
+          if (Math.hypot(px, pz) > 0.25) {
+            this.childDir = Math.abs(px) > Math.abs(pz) ? (px < 0 ? 'left' : 'right') : pz >= 0 ? 'down' : 'up';
+          }
+        }
+        this.childPos.y = w.groundHeight(this.childPos.x, this.childPos.z);
+        this.syncChildVisual(0);
       }
-      this.companionWalkAnim += dt * 7.6;
-      this.syncCompanionVisual(Math.floor(this.companionWalkAnim) % 4);
-    } else {
-      this.companionWalkAnim = 0.85;
-      // Saat berhenti di dekat Deca, hadapkan Nanda ke arah Deca
-      const px = this.playerPos.x - this.companionPos.x;
-      const pz = this.playerPos.z - this.companionPos.z;
-      if (Math.hypot(px, pz) > 0.25) {
-        this.companionDir = Math.abs(px) > Math.abs(pz) ? (px < 0 ? 'left' : 'right') : pz >= 0 ? 'down' : 'up';
+    }
+
+    // 2. Hitung target Nanda (di luar Naca saat bertiga, atau tepat di samping Deca saat berdua!)
+    if (this.companionMounted) {
+      const target =
+        side !== 0
+          ? { x: this.playerPos.x + side * (both ? 1.76 : 1.08), z: this.playerPos.z }
+          : this.sampleTrailAt(both ? 2.15 : 1.28, this.companionPos.x, this.companionPos.z);
+
+      const dx = target.x - this.companionPos.x;
+      const dz = target.z - this.companionPos.z;
+      const dist = Math.hypot(dx, dz);
+
+      if (dist > 0.11 && this.canControl()) {
+        const catchup = dist > 1.8 ? 1.24 : 1.04;
+        const move = Math.min(dist, MOVE_SPEED * catchup * dt);
+        this.companionPos.x += (dx / dist) * move;
+        this.companionPos.z += (dz / dist) * move;
+        this.companionPos.y = w.groundHeight(this.companionPos.x, this.companionPos.z);
+        if (side !== 0 && dist < 0.7 && (this.playerDir === 'down' || this.playerDir === 'up')) {
+          this.companionDir = this.faceCameraLock ? 'down' : this.playerDir;
+        } else if (Math.abs(dx) > Math.abs(dz)) {
+          this.companionDir = dx < 0 ? 'left' : 'right';
+        } else {
+          this.companionDir = dz < 0 ? 'up' : 'down';
+        }
+        this.companionWalkAnim += dt * 7.6;
+        this.syncCompanionVisual(Math.floor(this.companionWalkAnim) % 4);
+      } else {
+        this.companionWalkAnim = 0.85;
+        if (this.faceCameraLock) {
+          this.companionDir = 'down';
+        } else if (side !== 0) {
+          this.companionDir = this.playerDir;
+        } else {
+          const px = this.playerPos.x - this.companionPos.x;
+          const pz = this.playerPos.z - this.companionPos.z;
+          if (Math.hypot(px, pz) > 0.25) {
+            this.companionDir = Math.abs(px) > Math.abs(pz) ? (px < 0 ? 'left' : 'right') : pz >= 0 ? 'down' : 'up';
+          }
+        }
+        this.companionPos.y = w.groundHeight(this.companionPos.x, this.companionPos.z);
+        this.syncCompanionVisual(0);
       }
-      this.companionPos.y = w.groundHeight(this.companionPos.x, this.companionPos.z);
-      this.syncCompanionVisual(0);
     }
   }
 
@@ -760,7 +804,7 @@ export class GameEngine {
 
   private updateInteractables() {
     const state = useGame.getState();
-    if (!this.canControl()) {
+    if (!this.canControl() || this.faceCameraLock) {
       if (this.nearestId !== null) {
         this.nearestId = null;
         state.setNearby(null);
@@ -974,8 +1018,7 @@ export class GameEngine {
     if (!paused) this.worldTime += dt;
 
     this.updateMovement(dt);
-    this.updateCompanion(dt);
-    this.updateChild(dt);
+    this.updateFamily(dt);
     this.world.update(paused ? 0 : dt, this.worldTime, this.playerPos);
     this.updateEmotes(dt);
     this.updateSpriteLighting();

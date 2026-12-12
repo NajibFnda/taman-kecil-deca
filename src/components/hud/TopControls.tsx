@@ -14,6 +14,9 @@ import {
 export function TopControls() {
   const started = useGame((s) => s.started);
   const completed = useGame((s) => s.completed);
+  const partnerFollowing = useGame((s) => s.partnerFollowing);
+  const childFollowing = useGame((s) => s.childFollowing);
+  const triggerFaceCamera = useGame((s) => s.triggerFaceCamera);
   const scene = useGame((s) => s.scene);
   const timeOfDay = useGame((s) => s.timeOfDay);
   const cycleTimeOfDay = useGame((s) => s.cycleTimeOfDay);
@@ -49,6 +52,24 @@ export function TopControls() {
 
   return (
     <nav aria-label="Aksi Cepat" className="pointer-events-auto flex flex-wrap items-center justify-end gap-1.5 sm:gap-2">
+      {(partnerFollowing || childFollowing) && (
+        <button
+          type="button"
+          onClick={() => {
+            initAudio();
+            triggerFaceCamera();
+          }}
+          aria-label="Hadapkan semua karakter ke kamera"
+          title="Hadapkan semua karakter sejajar ke kamera (Tombol C)"
+          className="pixel-btn gold px-2.5 sm:px-3"
+        >
+          <span aria-hidden="true" className="font-pixel text-[11px] leading-none">
+            ☺
+          </span>
+          <span className="text-[10px] sm:text-xs">Hadap Kamera</span>
+        </button>
+      )}
+
       {completed && (
         <button
           type="button"

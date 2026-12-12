@@ -104,6 +104,8 @@ interface GameState extends Progress {
   catPetSeq: number;
   /** Event emote cepat yang dipicu Deca (dan dibalas Nanda). */
   emoteEvent: { seq: number; id: EmoteId } | null;
+  /** Naik saat Deca menekan tombol Hadap Kamera agar semua karakter berbaris & menghadap depan. */
+  faceCameraSeq: number;
 
   start: () => void;
   openModal: (m: ModalId) => void;
@@ -116,6 +118,7 @@ interface GameState extends Progress {
   cycleTimeOfDay: () => void;
   launchFireworks: () => void;
   triggerEmote: (id: EmoteId) => void;
+  triggerFaceCamera: () => void;
   recordFishCatch: (catchName?: string) => void;
   setWishDraft: (patch: { wishText?: string; replyText?: string; replyMood?: string }) => void;
   travel: (scene: SceneId, spawn: GameState['spawn']) => void;
@@ -177,6 +180,7 @@ export const useGame = create<GameState>()(
       chickenPetSeq: 0,
       catPetSeq: 0,
       emoteEvent: null,
+      faceCameraSeq: 0,
 
       start: () => {
         set({ started: true, modal: null });
@@ -272,6 +276,13 @@ export const useGame = create<GameState>()(
         if (!s.started || s.modal || s.dialogue || s.fading) return;
         sfx.emote();
         set({ emoteEvent: { seq: ++emoteSeq, id } });
+      },
+      triggerFaceCamera: () => {
+        const s = get();
+        if (!s.started || s.modal || s.dialogue || s.fading) return;
+        sfx.chime();
+        set((st) => ({ faceCameraSeq: st.faceCameraSeq + 1 }));
+        s.showToast('Semuanya menghadap ke kamera! Siap difoto.');
       },
       recordFishCatch: (catchName) => {
         set((s) => ({
