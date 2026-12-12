@@ -1,5 +1,6 @@
 # Taman Kecil untuk Deca
 
+deca.fnanda.my.id
 Aplikasi web kado ulang tahun interaktif bergaya RPG 2.5D piksel dengan Three.js, React, TypeScript, Tailwind CSS, dan Vercel Serverless Functions. Berisi petualangan cerita 7 bab di taman & pondok kayu, kucing virtual di ruang tamu, mode jalan-jalan keluarga bersama Nanda & Naca, Photobooth (Solo, Berdua, Bertiga, maupun Kamera), mini-game mancing & Tetris Arcade, Laptop Kenangan (Surat, Album Foto & Video, Pemutar Kaset dengan lirik tersinkronisasi, dan Kartu Harapan), serta gerbang sandi dengan log aktivitas berbasis Upstash Redis.
 
 <p align="center">
