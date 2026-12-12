@@ -134,6 +134,9 @@ export function RetroLaptopOS({ onClose }: RetroLaptopOSProps) {
   const [videoPaused, setVideoPaused] = useState(false);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const [wishFeedback, setWishFeedback] = useState<string | null>(null);
+  const [wishSentOk, setWishSentOk] = useState(false);
+  const [sendingWish, setSendingWish] = useState(false);
+  const [showWaFallback, setShowWaFallback] = useState(false);
   const [exportingCard, setExportingCard] = useState(false);
 
   const volId = useId();
@@ -179,114 +182,167 @@ export function RetroLaptopOS({ onClose }: RetroLaptopOSProps) {
     setWishFeedback('Membuka WhatsApp dengan pesan balasan siap kirim.');
   };
 
+  const renderWishCardBlob = async (): Promise<Blob | null> => {
+    await (document.fonts?.ready ?? Promise.resolve());
+    const W = 760;
+    const H = 960;
+    const c = document.createElement('canvas');
+    c.width = W;
+    c.height = H;
+    const ctx = c.getContext('2d');
+    if (!ctx) return null;
+
+    // Latar kertas perkamen hangat + bingkai ganda piksel
+    ctx.fillStyle = '#faf6ee';
+    ctx.fillRect(0, 0, W, H);
+    ctx.strokeStyle = '#2b2118';
+    ctx.lineWidth = 8;
+    ctx.strokeRect(18, 18, W - 36, H - 36);
+    ctx.strokeStyle = '#d9ccb2';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(32, 32, W - 64, H - 64);
+
+    // Pita judul atas hangat
+    ctx.fillStyle = '#9d6738';
+    ctx.fillRect(34, 34, W - 68, 72);
+    ctx.fillStyle = '#2b2118';
+    ctx.fillRect(34, 104, W - 68, 4);
+    ctx.fillStyle = '#fffaf0';
+    ctx.textAlign = 'center';
+    ctx.font = 'bold 18px "Press Start 2P", monospace';
+    ctx.fillText(`KARTU HARAPAN • ${giftConfig.recipientName.toUpperCase()}`, W / 2, 78);
+
+    // Avatar chibi Deca PNG di tengah atas
+    const avatar = await new Promise<HTMLImageElement | null>((resolve) => {
+      const im = new Image();
+      im.crossOrigin = 'anonymous';
+      im.onload = () => resolve(im);
+      im.onerror = () => resolve(null);
+      im.src = '/sprites/poses/default-heart.png';
+    });
+    if (avatar) {
+      const ah = 185;
+      const aw = (avatar.naturalWidth / Math.max(1, avatar.naturalHeight)) * ah;
+      ctx.drawImage(avatar, (W - aw) / 2, 126, aw, ah);
+    }
+
+    // Lencana suasana hati
+    const moodLabel = `Perasaan hari ini: ${replyMood}`;
+    ctx.fillStyle = '#e8b04a';
+    ctx.fillRect(W / 2 - 190, 326, 380, 38);
+    ctx.strokeStyle = '#2b2118';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(W / 2 - 190, 326, 380, 38);
+    ctx.fillStyle = '#2b2118';
+    ctx.font = 'bold 14px "Silkscreen", monospace';
+    ctx.fillText(moodLabel, W / 2, 350);
+
+    // Kotak Harapan Ulang Tahun
+    const drawSection = (title: string, body: string, yTop: number, boxH: number) => {
+      ctx.fillStyle = '#f2ead9';
+      ctx.fillRect(62, yTop, W - 124, boxH);
+      ctx.strokeStyle = '#2b2118';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(62, yTop, W - 124, boxH);
+
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#8f3322';
+      ctx.font = 'bold 13px "Press Start 2P", monospace';
+      ctx.fillText(title, 86, yTop + 34);
+
+      ctx.fillStyle = '#2b2118';
+      ctx.font = '500 20px "Plus Jakarta Sans", sans-serif';
+      const lines = wrapLines(ctx, body, W - 172).slice(0, 5);
+      lines.forEach((ln, idx) => {
+        ctx.fillText(ln, 86, yTop + 68 + idx * 30);
+      });
+    };
+
+    const wishBody = wishText.trim() || 'Semoga tahun ini selalu penuh ketenangan, tawa kecil, dan hal-hal baik.';
+    const replyBody = replyText.trim() || `Terima kasih banyak, ${giftConfig.senderName}, sudah membuat taman kecil ini.`;
+    drawSection(`HARAPAN ${giftConfig.recipientName.toUpperCase()}`, wishBody, 390, 220);
+    drawSection(`BALASAN UNTUK ${giftConfig.senderName.toUpperCase()}`, replyBody, 632, 220);
+
+    const dateStr = new Intl.DateTimeFormat('id-ID', {
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+    }).format(new Date());
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#5c4b3a';
+    ctx.font = '600 15px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText(`${giftConfig.gardenName} • ${dateStr}`, W / 2, 896);
+
+    return new Promise<Blob | null>((resolve) => {
+      c.toBlob((blob) => resolve(blob), 'image/png');
+    });
+  };
+
   const handleDownloadWishCard = async () => {
     if (exportingCard) return;
     setExportingCard(true);
     sfx.chime();
     try {
-      await (document.fonts?.ready ?? Promise.resolve());
-      const W = 760;
-      const H = 960;
-      const c = document.createElement('canvas');
-      c.width = W;
-      c.height = H;
-      const ctx = c.getContext('2d');
-      if (!ctx) return;
-
-      // Latar kertas perkamen hangat + bingkai ganda piksel
-      ctx.fillStyle = '#faf6ee';
-      ctx.fillRect(0, 0, W, H);
-      ctx.strokeStyle = '#2b2118';
-      ctx.lineWidth = 8;
-      ctx.strokeRect(18, 18, W - 36, H - 36);
-      ctx.strokeStyle = '#d9ccb2';
-      ctx.lineWidth = 4;
-      ctx.strokeRect(32, 32, W - 64, H - 64);
-
-      // Pita judul atas hangat
-      ctx.fillStyle = '#9d6738';
-      ctx.fillRect(34, 34, W - 68, 72);
-      ctx.fillStyle = '#2b2118';
-      ctx.fillRect(34, 104, W - 68, 4);
-      ctx.fillStyle = '#fffaf0';
-      ctx.textAlign = 'center';
-      ctx.font = 'bold 18px "Press Start 2P", monospace';
-      ctx.fillText(`KARTU HARAPAN • ${giftConfig.recipientName.toUpperCase()}`, W / 2, 78);
-
-      // Avatar chibi Deca PNG di tengah atas
-      const avatar = await new Promise<HTMLImageElement | null>((resolve) => {
-        const im = new Image();
-        im.crossOrigin = 'anonymous';
-        im.onload = () => resolve(im);
-        im.onerror = () => resolve(null);
-        im.src = '/sprites/poses/default-heart.png';
-      });
-      if (avatar) {
-        const ah = 185;
-        const aw = (avatar.naturalWidth / Math.max(1, avatar.naturalHeight)) * ah;
-        ctx.drawImage(avatar, (W - aw) / 2, 126, aw, ah);
-      }
-
-      // Lencana suasana hati
-      const moodLabel = `Perasaan hari ini: ${replyMood}`;
-      ctx.fillStyle = '#e8b04a';
-      ctx.fillRect(W / 2 - 190, 326, 380, 38);
-      ctx.strokeStyle = '#2b2118';
-      ctx.lineWidth = 3;
-      ctx.strokeRect(W / 2 - 190, 326, 380, 38);
-      ctx.fillStyle = '#2b2118';
-      ctx.font = 'bold 14px "Silkscreen", monospace';
-      ctx.fillText(moodLabel, W / 2, 350);
-
-      // Kotak Harapan Ulang Tahun
-      const drawSection = (title: string, body: string, yTop: number, boxH: number) => {
-        ctx.fillStyle = '#f2ead9';
-        ctx.fillRect(62, yTop, W - 124, boxH);
-        ctx.strokeStyle = '#2b2118';
-        ctx.lineWidth = 3;
-        ctx.strokeRect(62, yTop, W - 124, boxH);
-
-        ctx.textAlign = 'left';
-        ctx.fillStyle = '#8f3322';
-        ctx.font = 'bold 13px "Press Start 2P", monospace';
-        ctx.fillText(title, 86, yTop + 34);
-
-        ctx.fillStyle = '#2b2118';
-        ctx.font = '500 20px "Plus Jakarta Sans", sans-serif';
-        const lines = wrapLines(ctx, body, W - 172).slice(0, 5);
-        lines.forEach((ln, idx) => {
-          ctx.fillText(ln, 86, yTop + 68 + idx * 30);
-        });
-      };
-
-      const wishBody = wishText.trim() || 'Semoga tahun ini selalu penuh ketenangan, tawa kecil, dan hal-hal baik.';
-      const replyBody = replyText.trim() || `Terima kasih banyak, ${giftConfig.senderName}, sudah membuat taman kecil ini.`;
-      drawSection(`HARAPAN ${giftConfig.recipientName.toUpperCase()}`, wishBody, 390, 220);
-      drawSection(`BALASAN UNTUK ${giftConfig.senderName.toUpperCase()}`, replyBody, 632, 220);
-
-      const dateStr = new Intl.DateTimeFormat('id-ID', {
-        day: 'numeric',
-        month: 'long',
-        year: 'numeric',
-      }).format(new Date());
-      ctx.textAlign = 'center';
-      ctx.fillStyle = '#5c4b3a';
-      ctx.font = '600 15px "Plus Jakarta Sans", sans-serif';
-      ctx.fillText(`${giftConfig.gardenName} • ${dateStr}`, W / 2, 896);
-
-      c.toBlob((blob) => {
-        if (!blob) return;
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = 'kartu-harapan-deca.png';
-        a.click();
-        window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-      }, 'image/png');
+      const blob = await renderWishCardBlob();
+      if (!blob) return;
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'kartu-harapan-deca.png';
+      a.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
       setWishFeedback('Kartu harapan PNG berhasil diunduh!');
       showToast('Kartu harapan PNG berhasil diunduh!');
     } finally {
       setExportingCard(false);
+    }
+  };
+
+  const handleSendWishDirect = async () => {
+    if (sendingWish) return;
+    setSendingWish(true);
+    setWishSentOk(false);
+    setShowWaFallback(false);
+    setWishFeedback('Menyiapkan kartu harapan dan mengirim ke WhatsApp...');
+    sfx.click();
+    try {
+      const caption = buildShareText();
+      const cardBlob = await renderWishCardBlob();
+      const form = new FormData();
+      form.append('caption', caption);
+      if (cardBlob) {
+        form.append('media', cardBlob, 'kartu-harapan-deca.png');
+      }
+
+      const res = await fetch('/api/send-wish', {
+        method: 'POST',
+        body: form,
+      });
+      const data = (await res.json().catch(() => null)) as { ok?: boolean; error?: string } | null;
+
+      if (!res.ok || !data?.ok) {
+        setShowWaFallback(true);
+        setWishFeedback(
+          data?.error ||
+            `Pengiriman otomatis sedang terkendala. Kamu tetap bisa kirim langsung ke ${giftConfig.senderName} lewat tombol WhatsApp di bawah ya.`,
+        );
+        return;
+      }
+
+      sfx.chime();
+      setWishSentOk(true);
+      setShowWaFallback(false);
+      setWishFeedback(
+        `Kartu harapan dan balasanmu sudah langsung terkirim ke WhatsApp ${giftConfig.senderName}!`,
+      );
+      showToast(`Terkirim ke WhatsApp ${giftConfig.senderName}!`);
+    } catch {
+      setShowWaFallback(true);
+      setWishFeedback(
+        `Koneksi ke server sedang terkendala. Kamu tetap bisa kirim lewat tombol WhatsApp di bawah ya.`,
+      );
+    } finally {
+      setSendingWish(false);
     }
   };
 
@@ -904,7 +960,14 @@ export function RetroLaptopOS({ onClose }: RetroLaptopOSProps) {
                 </div>
 
                 {wishFeedback && (
-                  <p role="status" className="rounded-[2px] border-2 border-ink/25 bg-gold/25 px-3 py-2 text-xs font-medium text-ink">
+                  <p
+                    role="status"
+                    className={`rounded-[2px] border-2 px-3 py-2 text-xs font-medium text-ink ${
+                      wishSentOk
+                        ? 'border-sage-dark/50 bg-sage/25'
+                        : 'border-ink/25 bg-gold/25'
+                    }`}
+                  >
                     {wishFeedback}
                   </p>
                 )}
@@ -912,18 +975,23 @@ export function RetroLaptopOS({ onClose }: RetroLaptopOSProps) {
                 <div className="flex flex-wrap items-center gap-2.5 pt-1">
                   <button
                     type="button"
-                    disabled={exportingCard}
+                    disabled={sendingWish}
+                    onClick={handleSendWishDirect}
+                    className="pixel-btn gold"
+                  >
+                    {sendingWish
+                      ? 'Mengirim...'
+                      : wishSentOk
+                        ? `✓ Kirim Lagi ke ${giftConfig.senderName}`
+                        : `Kirim ke ${giftConfig.senderName}`}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={exportingCard || sendingWish}
                     onClick={handleDownloadWishCard}
                     className="pixel-btn primary"
                   >
                     {exportingCard ? 'Menyiapkan PNG...' : 'Unduh Kartu PNG'}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleWhatsAppShare}
-                    className="pixel-btn gold"
-                  >
-                    Kirim via WhatsApp
                   </button>
                   <button
                     type="button"
@@ -932,6 +1000,15 @@ export function RetroLaptopOS({ onClose }: RetroLaptopOSProps) {
                   >
                     Salin Teks
                   </button>
+                  {showWaFallback && (
+                    <button
+                      type="button"
+                      onClick={handleWhatsAppShare}
+                      className="pixel-btn"
+                    >
+                      Buka WhatsApp
+                    </button>
+                  )}
                 </div>
               </div>
             )}

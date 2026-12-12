@@ -5,6 +5,7 @@ dist/
 *.log
 .env
 .env.*
+!.env.example
 prompt_antigravity_kado_digital_interaktif.md
 public/photos/
 public/videos/
