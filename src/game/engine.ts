@@ -502,17 +502,23 @@ export class GameEngine {
   }
 
   private sampleTrailAt(desiredGap: number, fallbackX: number, fallbackZ: number): { x: number; z: number } {
+    // Mulai dari posisi live playerPos setiap frame agar target trail mengalir kontinu tanpa loncatan 0.08m!
     let accum = 0;
-    for (let i = this.trail.length - 1; i > 0; i--) {
-      const a = this.trail[i];
-      const b = this.trail[i - 1];
-      const seg = Math.hypot(a.x - b.x, a.z - b.z);
-      if (accum + seg >= desiredGap) {
-        const remain = desiredGap - accum;
-        const ratio = seg > 0.001 ? remain / seg : 0;
-        return { x: a.x + (b.x - a.x) * ratio, z: a.z + (b.z - a.z) * ratio };
+    let ax = this.playerPos.x;
+    let az = this.playerPos.z;
+    for (let i = this.trail.length - 1; i >= 0; i--) {
+      const b = this.trail[i];
+      const seg = Math.hypot(ax - b.x, az - b.z);
+      if (seg > 0.0001) {
+        if (accum + seg >= desiredGap) {
+          const remain = desiredGap - accum;
+          const ratio = remain / seg;
+          return { x: ax + (b.x - ax) * ratio, z: az + (b.z - az) * ratio };
+        }
+        accum += seg;
+        ax = b.x;
+        az = b.z;
       }
-      accum += seg;
     }
     if (this.trail.length > 0) return { x: this.trail[0].x, z: this.trail[0].z };
     return { x: fallbackX, z: fallbackZ };
@@ -633,27 +639,29 @@ export class GameEngine {
       const dx = target.x - this.childPos.x;
       const dz = target.z - this.childPos.z;
       const dist = Math.hypot(dx, dz);
+      let movedChild = 0;
 
-      if (dist > 0.02 && this.canControl()) {
+      if (dist > 0.015 && this.canControl()) {
         const catchup = dist > 1.8 ? 1.24 : 1.05;
         const move = Math.min(dist, MOVE_SPEED * catchup * dt);
         this.childPos.x += (dx / dist) * move;
         this.childPos.z += (dz / dist) * move;
+        movedChild = move;
       }
       this.childPos.y = w.groundHeight(this.childPos.x, this.childPos.z);
 
       const inSideSync = side !== 0 && this.playerMoving && !this.faceCameraLock;
-      const childWalking = this.canControl() && (inSideSync || dist > 0.045);
+      const childWalking = this.canControl() && (inSideSync || (this.playerMoving && !this.faceCameraLock && movedChild > 0.004) || dist > 0.05);
 
       if (childWalking) {
         if (inSideSync || (side !== 0 && dist < 0.7 && (this.playerDir === 'down' || this.playerDir === 'up'))) {
           this.childDir = this.faceCameraLock ? 'down' : this.playerDir;
         } else if (Math.abs(dx) > Math.abs(dz)) {
           this.childDir = dx < 0 ? 'left' : 'right';
-        } else {
+        } else if (dist > 0.02) {
           this.childDir = dz < 0 ? 'up' : 'down';
         }
-        if (inSideSync) {
+        if (this.playerMoving && !this.faceCameraLock) {
           this.childWalkAnim = this.walkAnim;
         } else {
           this.childWalkAnim += dt * 7.6;
@@ -686,27 +694,29 @@ export class GameEngine {
       const dx = target.x - this.companionPos.x;
       const dz = target.z - this.companionPos.z;
       const dist = Math.hypot(dx, dz);
+      let movedPartner = 0;
 
-      if (dist > 0.02 && this.canControl()) {
+      if (dist > 0.015 && this.canControl()) {
         const catchup = dist > 1.8 ? 1.24 : 1.05;
         const move = Math.min(dist, MOVE_SPEED * catchup * dt);
         this.companionPos.x += (dx / dist) * move;
         this.companionPos.z += (dz / dist) * move;
+        movedPartner = move;
       }
       this.companionPos.y = w.groundHeight(this.companionPos.x, this.companionPos.z);
 
       const inSideSync = side !== 0 && this.playerMoving && !this.faceCameraLock;
-      const partnerWalking = this.canControl() && (inSideSync || dist > 0.045);
+      const partnerWalking = this.canControl() && (inSideSync || (this.playerMoving && !this.faceCameraLock && movedPartner > 0.004) || dist > 0.05);
 
       if (partnerWalking) {
         if (inSideSync || (side !== 0 && dist < 0.7 && (this.playerDir === 'down' || this.playerDir === 'up'))) {
           this.companionDir = this.faceCameraLock ? 'down' : this.playerDir;
         } else if (Math.abs(dx) > Math.abs(dz)) {
           this.companionDir = dx < 0 ? 'left' : 'right';
-        } else {
+        } else if (dist > 0.02) {
           this.companionDir = dz < 0 ? 'up' : 'down';
         }
-        if (inSideSync) {
+        if (this.playerMoving && !this.faceCameraLock) {
           this.companionWalkAnim = this.walkAnim;
         } else {
           this.companionWalkAnim += dt * 7.6;
