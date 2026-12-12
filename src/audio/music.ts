@@ -197,7 +197,7 @@ export function formatTime(seconds: number): string {
 }
 
 class MusicManager {
-  readonly songs: Song[] = giftConfig.songs;
+  songs: Song[] = [...giftConfig.songs];
   private audio: HTMLAudioElement | null = null;
   private audioIndex = -1;
   private tickTimer: number | null = null;
@@ -228,6 +228,13 @@ class MusicManager {
 
   get current(): Song {
     return this.songs[this.state.index] ?? this.songs[0];
+  }
+
+  setSongs(nextSongs: Song[]) {
+    const prevPlaying = this.state.playing;
+    if (prevPlaying) this.pause();
+    this.songs = [...nextSongs];
+    this.set({ index: 0, currentTime: 0, duration: 0, notice: null });
   }
 
   private clearTick() {

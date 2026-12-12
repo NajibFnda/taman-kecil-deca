@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { music } from './audio/music';
 import { setSfxEnabled, sfx } from './audio/sfx';
 import { FishingApp } from './components/apps/FishingApp';
 import { PhotoboothApp } from './components/apps/PhotoboothApp';
@@ -20,15 +21,25 @@ import { IntroModal } from './components/modals/IntroModal';
 import { KeyFoundModal } from './components/modals/KeyFoundModal';
 import { LetterModal } from './components/modals/LetterModal';
 import { LockedDoorModal } from './components/modals/LockedDoorModal';
-import { giftConfig } from './config/giftConfig';
+import {
+  applyPrivateGiftOverrides,
+  giftConfig,
+  resetGiftConfigToPublic,
+} from './config/giftConfig';
 import type { GameEngine } from './game/engine';
 import { WorldCanvas } from './game/WorldCanvas';
-import { clearGateSession, verifyStoredGate, type GateRole } from './lib/activityClient';
+import {
+  clearGateSession,
+  fetchPrivateMemories,
+  verifyStoredGate,
+  type GateRole,
+} from './lib/activityClient';
 import { useGame } from './state/gameStore';
 
 export function App() {
   const engineRef = useRef<GameEngine | null>(null);
   const modal = useGame((s) => s.modal);
+  const dialogue = useGame((s) => s.dialogue);
   const closeModal = useGame((s) => s.closeModal);
   const toast = useGame((s) => s.toast);
   const soundOn = useGame((s) => s.soundOn);
@@ -44,31 +55,57 @@ export function App() {
     setSfxEnabled(soundOn);
   }, [soundOn]);
 
+  const loadPrivateContent = useCallback(async () => {
+    const memories = await fetchPrivateMemories();
+    applyPrivateGiftOverrides(memories);
+    music.setSongs(giftConfig.songs);
+  }, []);
+
   useEffect(() => {
     let active = true;
-    void verifyStoredGate().then((role) => {
+    void verifyStoredGate().then(async (role) => {
       if (!active) return;
-      if (role === 'admin') {
-        setGateState('admin');
-        setShowAdminPanel(true);
-      } else if (role === 'guest') {
-        setGateState('guest');
+      if (role === 'admin' || role === 'guest') {
+        await loadPrivateContent();
+        if (!active) return;
+        setGateState(role);
+        setShowAdminPanel(role === 'admin');
+      } else if (role === 'visitor') {
+        resetGiftConfigToPublic();
+        music.setSongs(giftConfig.songs);
+        setGateState('visitor');
       } else {
+        resetGiftConfigToPublic();
+        music.setSongs(giftConfig.songs);
         setGateState('locked');
       }
     });
     return () => {
       active = false;
     };
-  }, []);
+  }, [loadPrivateContent]);
 
-  const handleGateUnlocked = useCallback((role: GateRole) => {
-    setGateState(role);
-    setShowAdminPanel(role === 'admin');
-  }, []);
+  const handleGateUnlocked = useCallback(
+    (role: GateRole) => {
+      if (role === 'visitor') {
+        resetGiftConfigToPublic();
+        music.setSongs(giftConfig.songs);
+        setGateState('visitor');
+        setShowAdminPanel(false);
+        return;
+      }
+      void loadPrivateContent().finally(() => {
+        setGateState(role);
+        setShowAdminPanel(role === 'admin');
+      });
+    },
+    [loadPrivateContent],
+  );
 
   const handleLockGate = useCallback(() => {
     clearGateSession();
+    resetGiftConfigToPublic();
+    music.setSongs(giftConfig.songs);
     setShowAdminPanel(false);
     setGateState('locked');
   }, []);
@@ -81,7 +118,8 @@ export function App() {
     engineRef.current?.triggerInteract();
   }, []);
 
-  const isUnlocked = gateState === 'guest' || gateState === 'admin';
+  const isUnlocked = gateState === 'guest' || gateState === 'admin' || gateState === 'visitor';
+  const isVisitor = gateState === 'visitor';
 
   return (
     <main className="relative h-dvh w-full overflow-hidden">
@@ -119,6 +157,20 @@ export function App() {
           className="pixel-btn gold fixed bottom-4 left-3 z-30 !min-h-[38px] !px-3 text-[10px]"
         >
           Log Admin
+        </button>
+      )}
+
+      {/* Tombol pintas untuk memasukkan sandi jika sedang dalam Mode Tamu */}
+      {isVisitor && !modal && !dialogue && (
+        <button
+          type="button"
+          onClick={() => {
+            sfx.click();
+            handleLockGate();
+          }}
+          className="pixel-btn fixed bottom-32 left-3 z-20 !min-h-[36px] !px-2.5 text-[10px] sm:bottom-4"
+        >
+          Buka Sandi
         </button>
       )}
 
@@ -161,11 +213,13 @@ export function App() {
           {modal === 'clue' && <ClueModal />}
           {modal === 'locked' && <LockedDoorModal />}
           {modal === 'key' && <KeyFoundModal />}
-          {modal === 'letter' && <LetterModal />}
+          {modal === 'letter' && <LetterModal isVisitor={isVisitor} onRequestUnlock={handleLockGate} />}
           {modal === 'candle' && <CandleModal />}
           {modal === 'celebration' && <CelebrationModal />}
           {modal === 'help' && <HelpModal />}
-          {modal === 'laptop' && <RetroLaptopOS onClose={closeModal} />}
+          {modal === 'laptop' && (
+            <RetroLaptopOS onClose={closeModal} isVisitor={isVisitor} onRequestUnlock={handleLockGate} />
+          )}
           {modal === 'tetris' && <TetrisArcade onClose={closeModal} />}
           {modal === 'photobooth' && <PhotoboothApp onClose={closeModal} />}
           {modal === 'fishing' && <FishingApp onClose={closeModal} />}

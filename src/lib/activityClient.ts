@@ -1,4 +1,6 @@
-export type GateRole = 'guest' | 'admin';
+import type { PrivateGiftOverrides } from '../config/giftConfig';
+
+export type GateRole = 'guest' | 'admin' | 'visitor';
 
 export interface ActivityEntry {
   id: string;
@@ -13,6 +15,7 @@ export interface ActivityEntry {
 
 export interface ActivitySummary {
   totalVisits: number;
+  visitorVisits?: number;
   firstVisitTs: number | null;
   lastVisitTs: number | null;
   lastDevice: string;
@@ -36,8 +39,28 @@ interface StoredGate {
 }
 
 const STORAGE_KEY = 'taman-kecil-gate-v1';
+const VISITOR_KEY = 'taman-kecil-visitor-v1';
 
-export function readStoredGate(): StoredGate | null {
+export function isVisitorSession(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    return window.sessionStorage.getItem(VISITOR_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export function setVisitorSession(on: boolean): void {
+  if (typeof window === 'undefined') return;
+  try {
+    if (on) window.sessionStorage.setItem(VISITOR_KEY, '1');
+    else window.sessionStorage.removeItem(VISITOR_KEY);
+  } catch {
+    // ignore
+  }
+}
+
+export function readStoredGate(): { token: string; role: 'guest' | 'admin'; sid: string } | null {
   if (typeof window === 'undefined') return null;
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
@@ -65,6 +88,7 @@ function writeStoredGate(data: StoredGate) {
 }
 
 export function clearGateSession() {
+  setVisitorSession(false);
   try {
     window.localStorage.removeItem(STORAGE_KEY);
   } catch {
@@ -72,9 +96,46 @@ export function clearGateSession() {
   }
 }
 
-export async function verifyStoredGate(): Promise<GateRole | null> {
+export async function enterVisitorMode(): Promise<void> {
+  clearGateSession();
+  setVisitorSession(true);
+  try {
+    void fetch('/api/gate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ mode: 'visitor' }),
+      keepalive: true,
+    }).catch(() => {});
+  } catch {
+    // non-blocking
+  }
+}
+
+export async function fetchPrivateMemories(): Promise<PrivateGiftOverrides | null> {
   const stored = readStoredGate();
   if (!stored) return null;
+  try {
+    const res = await fetch('/api/memories', {
+      method: 'GET',
+      headers: { Authorization: `Bearer ${stored.token}` },
+      cache: 'no-store',
+    });
+    if (!res.ok) return null;
+    const data = (await res.json().catch(() => null)) as {
+      ok?: boolean;
+      memories?: PrivateGiftOverrides | null;
+    } | null;
+    return data?.ok ? data.memories ?? null : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function verifyStoredGate(): Promise<GateRole | null> {
+  const stored = readStoredGate();
+  if (!stored) {
+    return isVisitorSession() ? 'visitor' : null;
+  }
   try {
     const res = await fetch('/api/gate', {
       method: 'GET',
@@ -108,7 +169,7 @@ export async function submitGatePin(
     });
     const data = (await res.json().catch(() => null)) as {
       ok?: boolean;
-      role?: GateRole;
+      role?: 'guest' | 'admin';
       token?: string;
       sid?: string;
       error?: string;
@@ -121,6 +182,7 @@ export async function submitGatePin(
       };
     }
 
+    setVisitorSession(false);
     writeStoredGate({ token: data.token, role: data.role, sid: data.sid });
     return { ok: true, role: data.role };
   } catch {

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { initAudio, sfx } from '../../audio/sfx';
 import { giftConfig } from '../../config/giftConfig';
-import { submitGatePin, type GateRole } from '../../lib/activityClient';
+import { enterVisitorMode, submitGatePin, type GateRole } from '../../lib/activityClient';
 import { HeartPixelIcon } from './PixelIcons';
 
 interface GateScreenProps {
@@ -168,6 +168,26 @@ export function GateScreen({ onUnlocked }: GateScreenProps) {
               </button>
             );
           })}
+        </div>
+
+        {/* Mode Tamu: masuk tanpa sandi dengan konten demo aman */}
+        <div className="mt-4 border-t-2 border-ink/15 pt-3.5">
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => {
+              initAudio();
+              sfx.click();
+              void enterVisitorMode();
+              onUnlocked('visitor');
+            }}
+            className="pixel-btn w-full !min-h-[42px] text-[10px]"
+          >
+            Masuk sebagai Tamu (Tanpa Sandi)
+          </button>
+          <p className="mt-1.5 text-[11px] leading-snug text-ink-soft">
+            Bisa keliling taman &amp; main mini-game, tanpa membuka kenangan pribadi.
+          </p>
         </div>
       </div>
     </div>

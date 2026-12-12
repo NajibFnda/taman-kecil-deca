@@ -26,6 +26,7 @@ const FILTERS: { id: FilterId; label: string }[] = [
 
 const TYPE_META: Record<string, { badge: string; group: FilterId; cls: string }> = {
   login: { badge: 'MASUK', group: 'story', cls: 'bg-gold/60 text-ink' },
+  visitor: { badge: 'TAMU', group: 'story', cls: 'bg-parchment-deep text-ink-soft' },
   start: { badge: 'MULAI', group: 'story', cls: 'bg-gold/60 text-ink' },
   step: { badge: 'BAB', group: 'story', cls: 'bg-sage/45 text-ink' },
   candle: { badge: 'LILIN', group: 'story', cls: 'bg-gold/75 text-ink' },
@@ -174,6 +175,9 @@ export function AdminLogModal({ onEnterGarden, onLockGate }: AdminLogModalProps)
               <div className="rounded-[2px] border-2 border-ink bg-parchment-deep/80 p-3">
                 <p className="font-silk text-[10px] uppercase text-ink-soft">Kunjungan &amp; Waktu</p>
                 <p className="mt-1 font-pixel text-sm text-ink">{summary.totalVisits}× Masuk</p>
+                <p className="mt-0.5 text-[11px] text-ink-soft">
+                  Tamu tanpa sandi: {summary.visitorVisits ?? 0}×
+                </p>
                 <p className="mt-1 text-xs text-ink-soft">Terakhir: {formatWib(summary.lastVisitTs)}</p>
                 {summary.lastDevice && (
                   <p className="mt-0.5 text-xs font-medium text-ink">Perangkat: {summary.lastDevice}</p>

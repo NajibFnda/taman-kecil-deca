@@ -85,15 +85,29 @@ export interface CharacterPalette {
 const RECIPIENT = 'Deca';
 const SENDER = 'Nanda';
 
-/**
- * Opsional: jika file lokal `src/config/privateConfig.ts` ada (diabaikan oleh .gitignore),
- * data pribadi seperti nomor WA, surat, dan foto/video asli otomatis dipakai di sini.
- */
-const privateModules = import.meta.glob<{ privateGiftOverrides?: PrivateGiftOverrides }>(
-  './privateConfig.ts',
-  { eager: true },
-);
-const priv = privateModules['./privateConfig.ts']?.privateGiftOverrides;
+const PUBLIC_LETTER = {
+  title: 'Akhirnya Kamu Sampai',
+  opening: `${RECIPIENT},`,
+  paragraphs: [
+    'Selamat ulang tahun. Aku tahu kado ini sederhana: sebuah taman kecil yang bisa kamu jelajahi lewat layar.',
+    'Semoga di usia barumu ini kamu selalu sehat, tenang, dan semakin banyak momen hangat yang datang ke harimu.',
+    'Semoga mimpi-mimpimu yang kamu simpan pelan-pelan ketemu jalannya. Selamat merayakan harimu!',
+  ],
+  closing: 'Salam hangat,',
+  signature: SENDER,
+};
+
+const PUBLIC_PHOTOS: Photo[] = [
+  { title: 'Hari Pertama', caption: 'Momen pertama yang selalu bikin senyum kalau diingat.', src: '' },
+  { title: 'Kopi Sore', caption: 'Cerita sore santai sambil menikmati suasana taman.', src: '' },
+  { title: 'Langit Senja', caption: 'Menunggu matahari turun dengan tenang.', src: '' },
+];
+
+const PUBLIC_SONGS: Song[] = [
+  { title: 'Selamat Ulang Tahun (8-bit)', artist: `${SENDER} & Synth`, synth: 'birthday', src: '' },
+  { title: 'Sore di Taman', artist: 'Taman Kecil', synth: 'garden', src: '' },
+  { title: 'Nina Bobo Lampu Taman', artist: 'Taman Kecil', synth: 'lullaby', src: '' },
+];
 
 export const giftConfig = {
   recipientName: RECIPIENT,
@@ -189,15 +203,11 @@ export const giftConfig = {
 
   /** Surat panjang (Bab 5). Tambah atau hapus paragraf sesukamu (atau isi di privateConfig.ts). */
   birthdayLetter: {
-    title: priv?.birthdayLetter?.title ?? 'Akhirnya Kamu Sampai',
-    opening: priv?.birthdayLetter?.opening ?? `${RECIPIENT},`,
-    paragraphs: priv?.birthdayLetter?.paragraphs ?? [
-      'Selamat ulang tahun. Aku tahu kado ini sederhana: sebuah taman kecil yang bisa kamu jelajahi lewat layar.',
-      'Semoga di usia barumu ini kamu selalu sehat, tenang, dan semakin banyak momen hangat yang datang ke harimu.',
-      'Semoga mimpi-mimpimu yang kamu simpan pelan-pelan ketemu jalannya. Selamat merayakan harimu!',
-    ],
-    closing: priv?.birthdayLetter?.closing ?? 'Salam hangat,',
-    signature: priv?.birthdayLetter?.signature ?? SENDER,
+    title: PUBLIC_LETTER.title,
+    opening: PUBLIC_LETTER.opening,
+    paragraphs: [...PUBLIC_LETTER.paragraphs],
+    closing: PUBLIC_LETTER.closing,
+    signature: PUBLIC_LETTER.signature,
     continueLabel: 'Lanjut ke kejutan berikutnya',
     closeLabel: 'Tutup surat',
   },
@@ -222,24 +232,15 @@ export const giftConfig = {
   laptop: {
     greeting: `Halo, ${RECIPIENT}`,
     lockedText: 'Layar laptop menyala: "Nanti dulu ya, temui aku dulu."',
-    /** Opsional: isi di privateConfig.ts (format 628xxx tanpa +) agar tidak ikut ke GitHub. */
-    whatsappNumber: priv?.whatsappNumber ?? '',
+    /** Diisi otomatis dari server (/api/memories) setelah sandi terverifikasi. */
+    whatsappNumber: '',
   },
 
-  /** Album foto & video di laptop. Media pribadi otomatis dimuat dari privateConfig.ts jika ada. */
-  photos: (priv?.photos ?? [
-    { title: 'Hari Pertama', caption: 'Momen pertama yang selalu bikin senyum kalau diingat.', src: '' },
-    { title: 'Kopi Sore', caption: 'Cerita sore santai sambil menikmati suasana taman.', src: '' },
-    { title: 'Langit Senja', caption: 'Menunggu matahari turun dengan tenang.', src: '' },
-  ]) as Photo[],
+  /** Album foto & video di laptop. Media pribadi otomatis dimuat setelah sandi terverifikasi. */
+  photos: [...PUBLIC_PHOTOS] as Photo[],
 
   /** Daftar lagu di pemutar kaset. Lagu pertama juga jadi musik latar. */
-  songs: [
-    ...(priv?.songs ?? []),
-    { title: 'Selamat Ulang Tahun (8-bit)', artist: `${SENDER} & Synth`, synth: 'birthday', src: '' },
-    { title: 'Sore di Taman', artist: 'Taman Kecil', synth: 'garden', src: '' },
-    { title: 'Nina Bobo Lampu Taman', artist: 'Taman Kecil', synth: 'lullaby', src: '' },
-  ] as Song[],
+  songs: [...PUBLIC_SONGS] as Song[],
 
   photobooth: {
     title: 'Tiga Jepret, Satu Kenangan',
@@ -498,5 +499,39 @@ export const giftConfig = {
   /** 1 = piksel halus, 2 = piksel besar & retro. */
   pixelScale: 2,
 };
+
+export function resetGiftConfigToPublic(): void {
+  giftConfig.birthdayLetter.title = PUBLIC_LETTER.title;
+  giftConfig.birthdayLetter.opening = PUBLIC_LETTER.opening;
+  giftConfig.birthdayLetter.paragraphs = [...PUBLIC_LETTER.paragraphs];
+  giftConfig.birthdayLetter.closing = PUBLIC_LETTER.closing;
+  giftConfig.birthdayLetter.signature = PUBLIC_LETTER.signature;
+  giftConfig.laptop.whatsappNumber = '';
+  giftConfig.photos = [...PUBLIC_PHOTOS];
+  giftConfig.songs = [...PUBLIC_SONGS];
+}
+
+export function applyPrivateGiftOverrides(priv?: PrivateGiftOverrides | null): void {
+  resetGiftConfigToPublic();
+  if (!priv) return;
+  if (priv.birthdayLetter) {
+    if (priv.birthdayLetter.title) giftConfig.birthdayLetter.title = priv.birthdayLetter.title;
+    if (priv.birthdayLetter.opening) giftConfig.birthdayLetter.opening = priv.birthdayLetter.opening;
+    if (Array.isArray(priv.birthdayLetter.paragraphs) && priv.birthdayLetter.paragraphs.length > 0) {
+      giftConfig.birthdayLetter.paragraphs = [...priv.birthdayLetter.paragraphs];
+    }
+    if (priv.birthdayLetter.closing) giftConfig.birthdayLetter.closing = priv.birthdayLetter.closing;
+    if (priv.birthdayLetter.signature) giftConfig.birthdayLetter.signature = priv.birthdayLetter.signature;
+  }
+  if (typeof priv.whatsappNumber === 'string') {
+    giftConfig.laptop.whatsappNumber = priv.whatsappNumber;
+  }
+  if (Array.isArray(priv.photos) && priv.photos.length > 0) {
+    giftConfig.photos = [...priv.photos];
+  }
+  if (Array.isArray(priv.songs) && priv.songs.length > 0) {
+    giftConfig.songs = [...priv.songs, ...PUBLIC_SONGS];
+  }
+}
 
 export type GiftConfig = typeof giftConfig;

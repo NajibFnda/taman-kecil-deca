@@ -23,6 +23,7 @@ export interface ActivityEntry {
 
 export interface ActivitySummary {
   totalVisits: number;
+  visitorVisits?: number;
   firstVisitTs: number | null;
   lastVisitTs: number | null;
   lastDevice: string;
@@ -173,6 +174,7 @@ export function parseDeviceInfo(uaRaw: string | null): string {
 export function defaultSummary(): ActivitySummary {
   return {
     totalVisits: 0,
+    visitorVisits: 0,
     firstVisitTs: null,
     lastVisitTs: null,
     lastDevice: '',

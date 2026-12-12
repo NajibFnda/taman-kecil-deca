@@ -42,6 +42,40 @@ export async function POST(request: Request): Promise<Response> {
     }
 
     const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
+    if (body?.mode === 'visitor') {
+      role = 'visitor';
+      outcome = 'success';
+      const redis = createRedis();
+      if (redis) {
+        const now = Date.now();
+        const device = parseDeviceInfo(request.headers.get('user-agent'));
+        const entry: ActivityEntry = {
+          id: `${now}-${Math.random().toString(36).slice(2, 7)}`,
+          ts: now,
+          type: 'visitor',
+          label: 'Tamu masuk tanpa sandi (Mode Tamu)',
+          device,
+          sid: 'visitor',
+        };
+        try {
+          const cur = (await redis.get<ActivitySummary>(REDIS_KEYS.summary)) ?? defaultSummary();
+          const next: ActivitySummary = {
+            ...defaultSummary(),
+            ...cur,
+            visitorVisits: (cur.visitorVisits || 0) + 1,
+          };
+          await Promise.all([
+            redis.lpush(REDIS_KEYS.logs, JSON.stringify(entry)),
+            redis.ltrim(REDIS_KEYS.logs, 0, 399),
+            redis.set(REDIS_KEYS.summary, next),
+          ]);
+        } catch (err) {
+          console.error('[gate] Failed to log visitor entry:', err);
+        }
+      }
+      return jsonNoStore({ ok: true, role: 'visitor' }, 200);
+    }
+
     const pin = typeof body?.pin === 'string' ? body.pin.trim() : '';
     if (!pin || pin.length > 32) {
       outcome = 'invalid';

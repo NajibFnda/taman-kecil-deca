@@ -24,6 +24,8 @@ import { placeholderPhoto } from './placeholderPhotos';
 
 interface RetroLaptopOSProps {
   onClose: () => void;
+  isVisitor?: boolean;
+  onRequestUnlock?: () => void;
 }
 
 const TABS: { id: LaptopTab; label: string; icon: () => React.ReactNode }[] = [
@@ -118,7 +120,7 @@ function RetroCassetteArt({ playing }: { playing: boolean }) {
   );
 }
 
-export function RetroLaptopOS({ onClose }: RetroLaptopOSProps) {
+export function RetroLaptopOS({ onClose, isVisitor = false, onRequestUnlock }: RetroLaptopOSProps) {
   const activeTab = useGame((s) => s.laptopTab);
   const setLaptopTab = useGame((s) => s.setLaptopTab);
   const wishText = useGame((s) => s.wishText);
@@ -538,6 +540,23 @@ export function RetroLaptopOS({ onClose }: RetroLaptopOSProps) {
             {/* TAB 1: SURAT */}
             {activeTab === 'letter' && (
               <div className="mx-auto max-w-2xl">
+                {isVisitor && (
+                  <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-[2px] border-2 border-ink/30 bg-gold/25 px-3 py-2 text-xs text-ink">
+                    <span>Mode Tamu: Surat pribadi hanya terbuka jika masuk dengan sandi.</span>
+                    {onRequestUnlock && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onClose();
+                          onRequestUnlock();
+                        }}
+                        className="pixel-btn !min-h-[32px] !px-2.5 text-[10px]"
+                      >
+                        Masukkan Sandi
+                      </button>
+                    )}
+                  </div>
+                )}
                 <h3 className="mb-4 font-pixel text-xs sm:text-sm text-ink">
                   {giftConfig.birthdayLetter.title}
                 </h3>
@@ -548,6 +567,23 @@ export function RetroLaptopOS({ onClose }: RetroLaptopOSProps) {
             {/* TAB 2: ALBUM FOTO & VIDEO (Bingkai Gelap Teater seperti frame_04) */}
             {activeTab === 'album' && (
               <div className="mx-auto max-w-xl">
+                {isVisitor && (
+                  <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-[2px] border-2 border-ink/30 bg-gold/25 px-3 py-2 text-xs text-ink">
+                    <span>Mode Tamu: Foto &amp; video kenangan asli terkunci (menampilkan contoh).</span>
+                    {onRequestUnlock && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onClose();
+                          onRequestUnlock();
+                        }}
+                        className="pixel-btn !min-h-[32px] !px-2.5 text-[10px]"
+                      >
+                        Buka Sandi
+                      </button>
+                    )}
+                  </div>
+                )}
                 {photos.length === 0 ? (
                   <div className="rounded-[2px] border-2 border-dashed border-ink/40 bg-parchment-deep/60 p-8 text-center">
                     <p className="font-silk text-sm text-ink">Belum ada foto atau video di album.</p>
@@ -1037,18 +1073,24 @@ export function RetroLaptopOS({ onClose }: RetroLaptopOSProps) {
                 )}
 
                 <div className="flex flex-wrap items-center gap-2.5 pt-1">
-                  <button
-                    type="button"
-                    disabled={sendingWish}
-                    onClick={handleSendWishDirect}
-                    className="pixel-btn gold"
-                  >
-                    {sendingWish
-                      ? 'Mengirim...'
-                      : wishSentOk
-                        ? `✓ Kirim Lagi ke ${giftConfig.senderName}`
-                        : `Kirim ke ${giftConfig.senderName}`}
-                  </button>
+                  {!isVisitor ? (
+                    <button
+                      type="button"
+                      disabled={sendingWish}
+                      onClick={handleSendWishDirect}
+                      className="pixel-btn gold"
+                    >
+                      {sendingWish
+                        ? 'Mengirim...'
+                        : wishSentOk
+                          ? `✓ Kirim Lagi ke ${giftConfig.senderName}`
+                          : `Kirim ke ${giftConfig.senderName}`}
+                    </button>
+                  ) : (
+                    <span className="rounded-[2px] border-2 border-ink/25 bg-parchment-deep px-3 py-2 text-xs text-ink-soft">
+                      Mode Tamu: Kirim ke WhatsApp hanya aktif jika masuk dengan sandi.
+                    </span>
+                  )}
                   <button
                     type="button"
                     disabled={exportingCard || sendingWish}
