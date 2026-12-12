@@ -36,6 +36,7 @@ export class GameEngine {
   private playerShadow: THREE.Mesh;
   private playerPos = new THREE.Vector3(0, 0, 20.5);
   private playerDir: Dir = 'up';
+  private playerMoving = false;
   private walkAnim = 0;
   private stepTimer = 0;
   private stepAlt = false;
@@ -633,20 +634,30 @@ export class GameEngine {
       const dz = target.z - this.childPos.z;
       const dist = Math.hypot(dx, dz);
 
-      if (dist > 0.11 && this.canControl()) {
-        const catchup = dist > 1.8 ? 1.24 : 1.04;
+      if (dist > 0.02 && this.canControl()) {
+        const catchup = dist > 1.8 ? 1.24 : 1.05;
         const move = Math.min(dist, MOVE_SPEED * catchup * dt);
         this.childPos.x += (dx / dist) * move;
         this.childPos.z += (dz / dist) * move;
-        this.childPos.y = w.groundHeight(this.childPos.x, this.childPos.z);
-        if (side !== 0 && dist < 0.7 && (this.playerDir === 'down' || this.playerDir === 'up')) {
+      }
+      this.childPos.y = w.groundHeight(this.childPos.x, this.childPos.z);
+
+      const inSideSync = side !== 0 && this.playerMoving && !this.faceCameraLock;
+      const childWalking = this.canControl() && (inSideSync || dist > 0.045);
+
+      if (childWalking) {
+        if (inSideSync || (side !== 0 && dist < 0.7 && (this.playerDir === 'down' || this.playerDir === 'up'))) {
           this.childDir = this.faceCameraLock ? 'down' : this.playerDir;
         } else if (Math.abs(dx) > Math.abs(dz)) {
           this.childDir = dx < 0 ? 'left' : 'right';
         } else {
           this.childDir = dz < 0 ? 'up' : 'down';
         }
-        this.childWalkAnim += dt * 8.4;
+        if (inSideSync) {
+          this.childWalkAnim = this.walkAnim;
+        } else {
+          this.childWalkAnim += dt * 7.6;
+        }
         this.syncChildVisual(Math.floor(this.childWalkAnim) % 4);
       } else {
         this.childWalkAnim = 0.85;
@@ -661,7 +672,6 @@ export class GameEngine {
             this.childDir = Math.abs(px) > Math.abs(pz) ? (px < 0 ? 'left' : 'right') : pz >= 0 ? 'down' : 'up';
           }
         }
-        this.childPos.y = w.groundHeight(this.childPos.x, this.childPos.z);
         this.syncChildVisual(0);
       }
     }
@@ -677,20 +687,30 @@ export class GameEngine {
       const dz = target.z - this.companionPos.z;
       const dist = Math.hypot(dx, dz);
 
-      if (dist > 0.11 && this.canControl()) {
-        const catchup = dist > 1.8 ? 1.24 : 1.04;
+      if (dist > 0.02 && this.canControl()) {
+        const catchup = dist > 1.8 ? 1.24 : 1.05;
         const move = Math.min(dist, MOVE_SPEED * catchup * dt);
         this.companionPos.x += (dx / dist) * move;
         this.companionPos.z += (dz / dist) * move;
-        this.companionPos.y = w.groundHeight(this.companionPos.x, this.companionPos.z);
-        if (side !== 0 && dist < 0.7 && (this.playerDir === 'down' || this.playerDir === 'up')) {
+      }
+      this.companionPos.y = w.groundHeight(this.companionPos.x, this.companionPos.z);
+
+      const inSideSync = side !== 0 && this.playerMoving && !this.faceCameraLock;
+      const partnerWalking = this.canControl() && (inSideSync || dist > 0.045);
+
+      if (partnerWalking) {
+        if (inSideSync || (side !== 0 && dist < 0.7 && (this.playerDir === 'down' || this.playerDir === 'up'))) {
           this.companionDir = this.faceCameraLock ? 'down' : this.playerDir;
         } else if (Math.abs(dx) > Math.abs(dz)) {
           this.companionDir = dx < 0 ? 'left' : 'right';
         } else {
           this.companionDir = dz < 0 ? 'up' : 'down';
         }
-        this.companionWalkAnim += dt * 7.6;
+        if (inSideSync) {
+          this.companionWalkAnim = this.walkAnim;
+        } else {
+          this.companionWalkAnim += dt * 7.6;
+        }
         this.syncCompanionVisual(Math.floor(this.companionWalkAnim) % 4);
       } else {
         this.companionWalkAnim = 0.85;
@@ -705,7 +725,6 @@ export class GameEngine {
             this.companionDir = Math.abs(px) > Math.abs(pz) ? (px < 0 ? 'left' : 'right') : pz >= 0 ? 'down' : 'up';
           }
         }
-        this.companionPos.y = w.groundHeight(this.companionPos.x, this.companionPos.z);
         this.syncCompanionVisual(0);
       }
     }
@@ -713,6 +732,7 @@ export class GameEngine {
 
   private updateMovement(dt: number) {
     if (!this.canControl()) {
+      this.playerMoving = false;
       this.syncPlayerVisual(0);
       return;
     }
@@ -739,6 +759,7 @@ export class GameEngine {
           const id = this.pendingInteract;
           this.walkTarget = null;
           this.pendingInteract = null;
+          this.playerMoving = false;
           useGame.getState().interact(id);
           this.syncPlayerVisual(0);
           return;
@@ -774,7 +795,8 @@ export class GameEngine {
       this.playerPos.y = this.world.groundHeight(this.playerPos.x, this.playerPos.z);
 
       // Jika klik-untuk-berjalan mentok penghalang, hentikan agar tidak diam di tempat
-      if (this.walkTarget && Math.hypot(this.playerPos.x - prevX, this.playerPos.z - prevZ) < 0.002) {
+      const movedDist = Math.hypot(this.playerPos.x - prevX, this.playerPos.z - prevZ);
+      if (this.walkTarget && movedDist < 0.002) {
         this.walkTarget = null;
         this.pendingInteract = null;
       }
@@ -785,17 +807,24 @@ export class GameEngine {
         this.playerDir = nz < 0 ? 'up' : 'down';
       }
 
-      this.walkAnim += dt * 7.6;
-      const frame = Math.floor(this.walkAnim) % 4;
-      this.syncPlayerVisual(frame);
+      this.playerMoving = movedDist > 0.002;
+      if (this.playerMoving) {
+        this.walkAnim += dt * 7.6;
+        const frame = Math.floor(this.walkAnim) % 4;
+        this.syncPlayerVisual(frame);
+      } else {
+        this.walkAnim = 0.85;
+        this.syncPlayerVisual(0);
+      }
 
       this.stepTimer += dt;
-      if (this.stepTimer >= 0.26) {
+      if (this.playerMoving && this.stepTimer >= 0.26) {
         this.stepTimer = 0;
         this.stepAlt = !this.stepAlt;
         sfx.step(this.stepAlt);
       }
     } else {
+      this.playerMoving = false;
       this.walkAnim = 0.85;
       this.stepTimer = 0.2;
       this.syncPlayerVisual(0);
