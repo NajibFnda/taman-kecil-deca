@@ -48,6 +48,7 @@ export class GameEngine {
   private playerSprite: THREE.Sprite;
   private playerTex: THREE.CanvasTexture;
   private playerSitTex: THREE.CanvasTexture;
+  private playerSitRightTex: THREE.CanvasTexture;
   private playerShadow: THREE.Mesh;
   private currentOutfit: WorldOutfit = 'default';
   private playerCrown: THREE.Group;
@@ -66,6 +67,7 @@ export class GameEngine {
   private companionSprite: THREE.Sprite;
   private companionTex: THREE.CanvasTexture;
   private companionSitTex: THREE.CanvasTexture;
+  private companionSitRightTex: THREE.CanvasTexture;
   private companionShadow: THREE.Mesh;
   private companionPos = new THREE.Vector3(0.35, 0, -2.05);
   private companionDir: Dir = 'down';
@@ -76,6 +78,7 @@ export class GameEngine {
   private childSprite: THREE.Sprite;
   private childTex: THREE.CanvasTexture;
   private childSitTex: THREE.CanvasTexture;
+  private childSitRightTex: THREE.CanvasTexture;
   private childShadow: THREE.Mesh;
   private childPos = new THREE.Vector3(-1.15, 0, -2.05);
   private childDir: Dir = 'down';
@@ -165,6 +168,7 @@ export class GameEngine {
         () => useGame.getState().chickenPetSeq,
         () => useGame.getState().asepPetSeq,
         () => useGame.getState().ucupPetSeq,
+        () => useGame.getState().dialogue?.portrait ?? null,
       ),
       interior: buildInteriorWorld(
         this.tex,
@@ -181,6 +185,7 @@ export class GameEngine {
         () => useGame.getState().stripSeq,
         () => useGame.getState().sittingSofa,
         () => useGame.getState().playerOutfit,
+        () => useGame.getState().dialogue?.portrait ?? null,
       ),
     };
 
@@ -198,6 +203,8 @@ export class GameEngine {
     sitFallback.height = 88;
     this.playerSitTex = smoothTexture(sitFallback, false);
     loadSpriteTextureInto(this.playerSitTex, this.outfitSitUrl(initOutfit), () => this.disposed);
+    this.playerSitRightTex = smoothTexture(sitFallback, false);
+    loadSpriteTextureInto(this.playerSitRightTex, this.outfitSitRightUrl(initOutfit), () => this.disposed);
 
     const pMat = new THREE.SpriteMaterial({ map: this.playerTex, transparent: true, alphaTest: 0.08 });
     this.playerSprite = new THREE.Sprite(pMat);
@@ -222,6 +229,8 @@ export class GameEngine {
     loadSpriteTextureInto(this.companionTex, this.partnerSheetUrl(initOutfit), () => this.disposed);
     this.companionSitTex = smoothTexture(sitFallback, false);
     loadSpriteTextureInto(this.companionSitTex, this.partnerSitUrl(initOutfit), () => this.disposed);
+    this.companionSitRightTex = smoothTexture(sitFallback, false);
+    loadSpriteTextureInto(this.companionSitRightTex, this.partnerSitRightUrl(initOutfit), () => this.disposed);
     const cMat = new THREE.SpriteMaterial({ map: this.companionTex, transparent: true, alphaTest: 0.08 });
     this.companionSprite = new THREE.Sprite(cMat);
     this.companionSprite.scale.set(1.56, 2.34, 1);
@@ -243,6 +252,8 @@ export class GameEngine {
     loadSpriteTextureInto(this.childTex, this.childSheetUrl(initOutfit), () => this.disposed);
     this.childSitTex = smoothTexture(sitFallback, false);
     loadSpriteTextureInto(this.childSitTex, this.childSitUrl(initOutfit), () => this.disposed);
+    this.childSitRightTex = smoothTexture(sitFallback, false);
+    loadSpriteTextureInto(this.childSitRightTex, this.childSitRightUrl(initOutfit), () => this.disposed);
     const chMat = new THREE.SpriteMaterial({ map: this.childTex, transparent: true, alphaTest: 0.08 });
     this.childSprite = new THREE.Sprite(chMat);
     this.childSprite.scale.set(1.12, 1.68, 1);
@@ -285,6 +296,12 @@ export class GameEngine {
     return '/sprites/poses/deca-sit.png';
   }
 
+  private outfitSitRightUrl(o: WorldOutfit): string {
+    if (o === 'ivory') return '/sprites/poses/deca-ivory-sit-right.png';
+    if (o === 'pink') return '/sprites/poses/deca-pink-sit-right.png';
+    return '/sprites/poses/deca-sit-right.png';
+  }
+
   private partnerSheetUrl(o: WorldOutfit): string {
     if (o === 'ivory') return '/sprites/nanda-ivory-sheet.png';
     if (o === 'pink') return '/sprites/nanda-pink-sheet.png';
@@ -297,6 +314,12 @@ export class GameEngine {
     return '/sprites/poses/nanda-sit.png';
   }
 
+  private partnerSitRightUrl(o: WorldOutfit): string {
+    if (o === 'ivory') return '/sprites/poses/nanda-ivory-sit-right.png';
+    if (o === 'pink') return '/sprites/poses/nanda-pink-sit-right.png';
+    return '/sprites/poses/nanda-sit-right.png';
+  }
+
   private childSheetUrl(o: WorldOutfit): string {
     if (o === 'ivory') return '/sprites/naca-ivory-sheet.png';
     if (o === 'pink') return '/sprites/naca-pink-sheet.png';
@@ -307,6 +330,12 @@ export class GameEngine {
     if (o === 'ivory') return '/sprites/poses/naca-ivory-sit.png';
     if (o === 'pink') return '/sprites/poses/naca-pink-sit.png';
     return '/sprites/poses/naca-sit.png';
+  }
+
+  private childSitRightUrl(o: WorldOutfit): string {
+    if (o === 'ivory') return '/sprites/poses/naca-ivory-sit-right.png';
+    if (o === 'pink') return '/sprites/poses/naca-pink-sit-right.png';
+    return '/sprites/poses/naca-sit-right.png';
   }
 
   private trackAcc<T extends { dispose: () => void }>(item: T): T {
@@ -396,7 +425,7 @@ export class GameEngine {
     this.wasRidingSwing = false;
     this.wasSittingPicnic = false;
     this.wasSittingSofa = false;
-    this.setSittingMode(false);
+    this.setSittingMode('none');
     const stNow = useGame.getState();
     if (stNow.ridingSwing || stNow.sittingPicnic || stNow.sittingSofa) {
       useGame.setState({ ridingSwing: false, sittingPicnic: false, sittingSofa: false });
@@ -1179,26 +1208,34 @@ export class GameEngine {
     }
   }
 
-  private setSittingMode(seated: boolean) {
+  private setSittingMode(mode: 'none' | 'front' | 'right') {
     const pMat = this.playerSprite.material as THREE.SpriteMaterial;
     const cMat = this.companionSprite.material as THREE.SpriteMaterial;
     const chMat = this.childSprite.material as THREE.SpriteMaterial;
-    if (seated) {
-      if (pMat.map !== this.playerSitTex) {
-        pMat.map = this.playerSitTex;
+    if (mode !== 'none') {
+      const pTex = mode === 'right' ? this.playerSitRightTex : this.playerSitTex;
+      const cTex = mode === 'right' ? this.companionSitRightTex : this.companionSitTex;
+      const chTex = mode === 'right' ? this.childSitRightTex : this.childSitTex;
+      const adultW = mode === 'right' ? 1.46 : 1.48;
+      const adultH = mode === 'right' ? 2.02 : 2.04;
+      const childW = mode === 'right' ? 1.04 : 1.06;
+      const childH = mode === 'right' ? 1.44 : 1.46;
+
+      if (pMat.map !== pTex) {
+        pMat.map = pTex;
         pMat.needsUpdate = true;
       }
-      this.playerSprite.scale.set(1.48, 2.04, 1);
-      if (cMat.map !== this.companionSitTex) {
-        cMat.map = this.companionSitTex;
+      this.playerSprite.scale.set(adultW, adultH, 1);
+      if (cMat.map !== cTex) {
+        cMat.map = cTex;
         cMat.needsUpdate = true;
       }
-      this.companionSprite.scale.set(1.48, 2.04, 1);
-      if (chMat.map !== this.childSitTex) {
-        chMat.map = this.childSitTex;
+      this.companionSprite.scale.set(adultW, adultH, 1);
+      if (chMat.map !== chTex) {
+        chMat.map = chTex;
         chMat.needsUpdate = true;
       }
-      this.childSprite.scale.set(1.06, 1.46, 1);
+      this.childSprite.scale.set(childW, childH, 1);
     } else {
       if (pMat.map !== this.playerTex) {
         pMat.map = this.playerTex;
@@ -1219,7 +1256,7 @@ export class GameEngine {
   }
 
   private dismountSeatNow(dPos: { x: number; z: number }) {
-    this.setSittingMode(false);
+    this.setSittingMode('none');
     const dy = this.world.groundHeight(dPos.x, dPos.z);
     this.playerPos.set(dPos.x, dy, dPos.z);
     this.playerDir = 'down';
@@ -1280,7 +1317,7 @@ export class GameEngine {
         this.playerMoving = false;
         swRig.boost();
       }
-      this.setSittingMode(true);
+      this.setSittingMode('front');
       swRig.getSeatPos(this.swingSeatPos);
       const seat = this.swingSeatPos;
       const groundY = this.world.groundHeight(seat.x, seat.z) + 0.065;
@@ -1319,7 +1356,7 @@ export class GameEngine {
         this.faceCameraLock = false;
         this.playerMoving = false;
       }
-      this.setSittingMode(true);
+      this.setSittingMode('front');
       const both = this.companionMounted && this.childMounted;
       const centerSeat = picRig.seats[0];
       const leftSeat = picRig.seats[1];
@@ -1355,31 +1392,31 @@ export class GameEngine {
         this.faceCameraLock = false;
         this.playerMoving = false;
       }
-      this.setSittingMode(true);
+      this.setSittingMode('right');
       const both = this.companionMounted && this.childMounted;
       const centerSeat = sfRig.seats[0];
       const northSeat = sfRig.seats[1];
       const southSeat = sfRig.seats[2];
 
-      // Susun posisi duduk hangat di atas sofa teal (Naca selalu di tengah saat bertiga!)
+      // Duduk menghadap kanan (ke arah meja kopi & kue) di atas sofa teal (Naca selalu di tengah saat bertiga!)
       const pSeat = both || this.companionMounted || this.childMounted ? northSeat : centerSeat;
       this.playerPos.set(pSeat.x, pSeat.y, pSeat.z);
-      this.playerDir = 'down';
-      this.playerSprite.position.set(pSeat.x, pSeat.y + 0.72, pSeat.z);
-      this.playerShadow.position.set(pSeat.x + 0.45, 0.03, pSeat.z);
+      this.playerDir = 'right';
+      this.playerSprite.position.set(pSeat.x, pSeat.y + 0.66, pSeat.z);
+      this.playerShadow.position.set(pSeat.x + 0.48, 0.03, pSeat.z);
 
       if (this.childMounted) {
         const cSeat = both ? centerSeat : southSeat;
         this.childPos.set(cSeat.x, cSeat.y, cSeat.z);
-        this.childDir = 'down';
-        this.childSprite.position.set(cSeat.x, cSeat.y + 0.54, cSeat.z);
-        this.childShadow.position.set(cSeat.x + 0.45, 0.03, cSeat.z);
+        this.childDir = 'right';
+        this.childSprite.position.set(cSeat.x, cSeat.y + 0.48, cSeat.z);
+        this.childShadow.position.set(cSeat.x + 0.44, 0.03, cSeat.z);
       }
       if (this.companionMounted) {
         this.companionPos.set(southSeat.x, southSeat.y, southSeat.z);
-        this.companionDir = 'down';
-        this.companionSprite.position.set(southSeat.x, southSeat.y + 0.72, southSeat.z);
-        this.companionShadow.position.set(southSeat.x + 0.45, 0.03, southSeat.z);
+        this.companionDir = 'right';
+        this.companionSprite.position.set(southSeat.x, southSeat.y + 0.66, southSeat.z);
+        this.companionShadow.position.set(southSeat.x + 0.48, 0.03, southSeat.z);
       }
       return;
     }
@@ -1401,10 +1438,13 @@ export class GameEngine {
       this.currentOutfit = st.playerOutfit;
       loadSpriteTextureInto(this.playerTex, this.outfitSheetUrl(st.playerOutfit), () => this.disposed);
       loadSpriteTextureInto(this.playerSitTex, this.outfitSitUrl(st.playerOutfit), () => this.disposed);
+      loadSpriteTextureInto(this.playerSitRightTex, this.outfitSitRightUrl(st.playerOutfit), () => this.disposed);
       loadSpriteTextureInto(this.companionTex, this.partnerSheetUrl(st.playerOutfit), () => this.disposed);
       loadSpriteTextureInto(this.companionSitTex, this.partnerSitUrl(st.playerOutfit), () => this.disposed);
+      loadSpriteTextureInto(this.companionSitRightTex, this.partnerSitRightUrl(st.playerOutfit), () => this.disposed);
       loadSpriteTextureInto(this.childTex, this.childSheetUrl(st.playerOutfit), () => this.disposed);
       loadSpriteTextureInto(this.childSitTex, this.childSitUrl(st.playerOutfit), () => this.disposed);
+      loadSpriteTextureInto(this.childSitRightTex, this.childSitRightUrl(st.playerOutfit), () => this.disposed);
     }
 
     // Mahkota ulang tahun 3D di puncak kepala Deca
@@ -1937,12 +1977,15 @@ export class GameEngine {
     this.worlds.interior.dispose();
     this.playerTex.dispose();
     this.playerSitTex.dispose();
+    this.playerSitRightTex.dispose();
     (this.playerSprite.material as THREE.Material).dispose();
     this.companionTex.dispose();
     this.companionSitTex.dispose();
+    this.companionSitRightTex.dispose();
     (this.companionSprite.material as THREE.Material).dispose();
     this.childTex.dispose();
     this.childSitTex.dispose();
+    this.childSitRightTex.dispose();
     (this.childSprite.material as THREE.Material).dispose();
     this.accessoryDisposables.forEach((d) => d.dispose());
     this.childShadow.geometry.dispose();

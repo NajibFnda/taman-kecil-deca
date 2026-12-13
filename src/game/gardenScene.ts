@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { sfx } from '../audio/sfx';
 import { giftConfig } from '../config/giftConfig';
-import type { TimeOfDay, WeatherMode } from '../state/gameStore';
+import type { Portrait, TimeOfDay, WeatherMode } from '../state/gameStore';
 import { EmoteBubbleManager } from './emoteBubbles';
 import { placeModel } from './modelLoader';
 import { createCharacterSheet, createChickenSheet, createExclaimCanvas } from './pixelSprites';
@@ -174,6 +174,7 @@ export function buildGardenWorld(
   getChickenPetSeq: () => number,
   getAsepPetSeq: () => number,
   getUcupPetSeq: () => number,
+  getDialoguePortrait: () => Portrait | null,
 ): World {
   const scene = new THREE.Scene();
   const bgColor = new THREE.Color('#b6dcf0');
@@ -2903,7 +2904,10 @@ export function buildGardenWorld(
 
     // Perilaku Asep & Ucup di taman: santai keliling saat cerah/sakura, dan OTOMATIS lari berteduh saat hujan!
     const isRaining = weather === 'rain';
+    const dlgPortrait = getDialoguePortrait();
     for (const cat of outdoorCats) {
+      const catTalking =
+        (cat.id === 'cat_asep' && dlgPortrait === 'asep') || (cat.id === 'cat_ucup' && dlgPortrait === 'ucup');
       const pSeq = cat.getPetSeq();
       if (pSeq !== cat.lastPetSeq) {
         cat.lastPetSeq = pSeq;
@@ -2933,6 +2937,19 @@ export function buildGardenWorld(
         setSpriteCell(cat.tex, 2, cat.facingRight ? 1 : 0, 4, 2);
         cat.pos.y = groundY + 0.48;
         cat.sprite.position.set(cat.pos.x, groundY + 0.48 + hopY, cat.pos.z);
+        cat.shadow.position.set(cat.pos.x, groundY + 0.04, cat.pos.z);
+        continue;
+      }
+
+      if (catTalking) {
+        // Selama kotak percakapan dengan kucing ini masih terbuka, tetap duduk anteng di sini menatap Deca!
+        cat.facingRight = player.x >= cat.pos.x;
+        cat.mode = 'sit';
+        cat.wait = Math.max(cat.wait, 1.4);
+        setSpriteCell(cat.tex, 2, cat.facingRight ? 1 : 0, 4, 2);
+        const breathe = Math.sin(t * 2.8) * 0.013;
+        cat.pos.y = groundY + 0.48;
+        cat.sprite.position.set(cat.pos.x, groundY + 0.48 + breathe, cat.pos.z);
         cat.shadow.position.set(cat.pos.x, groundY + 0.04, cat.pos.z);
         continue;
       }

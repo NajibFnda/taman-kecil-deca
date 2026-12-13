@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { giftConfig } from '../config/giftConfig';
-import type { CakeDesign, SavedStrip, TimeOfDay, WorldOutfit } from '../state/gameStore';
+import type { CakeDesign, Portrait, SavedStrip, TimeOfDay, WorldOutfit } from '../state/gameStore';
 import { EmoteBubbleManager } from './emoteBubbles';
 import { placeModel } from './modelLoader';
 import { createCharacterSheet, createExclaimCanvas } from './pixelSprites';
@@ -52,6 +52,7 @@ export function buildInteriorWorld(
   getStripSeq: () => number,
   getSittingSofa: () => boolean,
   getPlayerOutfit: () => WorldOutfit,
+  getDialoguePortrait: () => Portrait | null,
 ): World {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color('#271b16');
@@ -381,35 +382,35 @@ export function buildInteriorWorld(
   placeModel(
     scene,
     '/models/furniture/pillow.glb',
-    { x: -5.94, y: 0.56, z: 0.8, rotY: Math.PI / 2 + 0.18, scale: 2.15, recolor: { carpet: '#de886f' } },
+    { x: -6.14, y: 0.56, z: 0.72, rotY: Math.PI / 2 + 0.16, scale: 2.1, recolor: { carpet: '#de886f' } },
     isDisposed,
   );
   placeModel(
     scene,
     '/models/furniture/pillow.glb',
-    { x: -5.94, y: 0.56, z: 1.45, rotY: Math.PI / 2 - 0.12, scale: 1.95, recolor: { carpet: '#f4efe5' } },
+    { x: -6.14, y: 0.56, z: 1.52, rotY: Math.PI / 2 - 0.1, scale: 1.9, recolor: { carpet: '#f4efe5' } },
     isDisposed,
   );
   placeModel(
     scene,
     '/models/furniture/bear.glb',
-    { x: -5.84, y: 0.78, z: 2.84, rotY: Math.PI / 2 - 0.35, targetHeight: 0.56 },
+    { x: -6.08, y: 0.84, z: 2.86, rotY: Math.PI / 2 - 0.35, targetHeight: 0.56 },
     isDisposed,
   );
   const sofaHit = addBox(1.55, 1.25, 3.0, invisibleHitMat, -5.95, 0.62, 1.55, false, false);
   colliders.push({ ...boxAt(-5.95, 1.55, 1.5, 3.0), active: () => !getSittingSofa() });
   interactables.push({
     id: 'sofa',
-    pos: new THREE.Vector3(-4.95, 0, 1.55),
+    pos: new THREE.Vector3(-4.85, 0, 1.55),
     radius: 2.35,
-    markerHeight: 1.65,
+    markerHeight: 2.55,
     hit: [sofaHit],
   });
   const sofaRig = {
     seats: [
-      { x: -5.58, y: 0.42, z: 1.48 }, // Tengah (solo / Naca saat bertiga)
-      { x: -5.58, y: 0.42, z: 0.82 }, // Kiri/Utara (Deca saat berdua/bertiga)
-      { x: -5.58, y: 0.42, z: 2.14 }, // Kanan/Selatan (Nanda saat berdua/bertiga)
+      { x: -5.56, y: 0.42, z: 1.5 }, // Tengah (solo / Naca saat bertiga)
+      { x: -5.56, y: 0.42, z: 0.66 }, // Kiri/Utara (Deca saat berdua/bertiga)
+      { x: -5.56, y: 0.42, z: 2.26 }, // Kanan/Selatan (Nanda saat berdua/bertiga)
     ],
     dismountPos: { x: -4.45, z: 1.55 },
   };
@@ -1266,12 +1267,21 @@ export function buildInteriorWorld(
       });
     }
 
+    const mochiTalking = getDialoguePortrait() === 'cat';
     if (catHopTimer > 0) {
       catHopTimer = Math.max(0, catHopTimer - animDt);
       const prog = 1 - catHopTimer / 1.35;
       const hopY = Math.abs(Math.sin(prog * Math.PI * 2)) * 0.36;
       setSpriteCell(catSpr.tex, 2, catFacingRight ? 1 : 0, 4, 2);
       catSpr.sprite.position.set(catPos.x, 0.5 + hopY, catPos.z);
+    } else if (mochiTalking) {
+      // Selama percakapan dengan Mochi masih terbuka, Mochi tetap duduk anteng di sini menatap Deca!
+      catFacingRight = player.x >= catPos.x;
+      catMode = 'sit';
+      catWait = Math.max(catWait, 1.4);
+      setSpriteCell(catSpr.tex, 2, catFacingRight ? 1 : 0, 4, 2);
+      const breathe = Math.sin(t * 3.2) * 0.012;
+      catSpr.sprite.position.set(catPos.x, 0.5 + breathe, catPos.z);
     } else if (dt > 0) {
       if (catWait > 0) {
         catWait -= dt;
