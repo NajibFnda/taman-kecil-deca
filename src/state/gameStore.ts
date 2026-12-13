@@ -43,7 +43,12 @@ export type InteractId =
   | 'laptop'
   | 'fireplace'
   | 'bookshelf'
-  | 'teaset';
+  | 'teaset'
+  | 'bedroom_door'
+  | 'bed'
+  | 'vanity'
+  | 'wardrobe'
+  | 'playcorner';
 
 export type Portrait = 'partner' | 'vendor' | 'player' | 'cat' | 'child';
 
@@ -85,6 +90,10 @@ interface GameState extends Progress {
   /** Penanda titik muncul saat pindah scene. */
   spawn: 'start' | 'door' | 'inside';
   fading: boolean;
+  /** Animasi buka pintu 3D + berjalan melewati ambang pintu (tidak langsung teleport). */
+  doorTransition: { seq: number; kind: 'enter-house' | 'exit-house' } | null;
+  /** Status pintu kamar di dalam rumah (terbuka / tertutup dengan animasi engsel 3D). */
+  bedroomDoorOpen: boolean;
   modal: ModalId | null;
   dialogue: Dialogue | null;
   toast: { id: number; text: string } | null;
@@ -122,6 +131,8 @@ interface GameState extends Progress {
   recordFishCatch: (catchName?: string) => void;
   setWishDraft: (patch: { wishText?: string; replyText?: string; replyMood?: string }) => void;
   travel: (scene: SceneId, spawn: GameState['spawn']) => void;
+  startDoorTransition: (kind: 'enter-house' | 'exit-house') => void;
+  setBedroomDoorOpen: (open: boolean) => void;
   interact: (id: InteractId) => void;
   labelFor: (id: InteractId) => string | null;
   /** Aksi quest dari tombol modal */
@@ -153,6 +164,7 @@ const initialProgress: Progress = {
 };
 
 let toastSeq = 0;
+let doorTransitionSeq = 0;
 let fountainLineIdx = 0;
 let chickenLineIdx = 0;
 let catLineIdx = 0;
@@ -166,6 +178,8 @@ export const useGame = create<GameState>()(
       scene: 'garden',
       spawn: 'start',
       fading: false,
+      doorTransition: null,
+      bedroomDoorOpen: false,
       modal: 'intro',
       dialogue: null,
       toast: null,
@@ -273,13 +287,13 @@ export const useGame = create<GameState>()(
       },
       triggerEmote: (id) => {
         const s = get();
-        if (!s.started || s.modal || s.dialogue || s.fading) return;
+        if (!s.started || s.modal || s.dialogue || s.fading || s.doorTransition) return;
         sfx.emote();
         set({ emoteEvent: { seq: ++emoteSeq, id } });
       },
       triggerFaceCamera: () => {
         const s = get();
-        if (!s.started || s.modal || s.dialogue || s.fading) return;
+        if (!s.started || s.modal || s.dialogue || s.fading || s.doorTransition) return;
         sfx.chime();
         set((st) => ({ faceCameraSeq: st.faceCameraSeq + 1 }));
         s.showToast('Semuanya menghadap ke kamera! Siap difoto.');
@@ -302,11 +316,38 @@ export const useGame = create<GameState>()(
         })),
 
       travel: (scene, spawn) => {
-        if (get().fading) return;
+        if (get().fading || get().doorTransition) return;
         sfx.door();
         set({ fading: true, nearby: null });
         window.setTimeout(() => set({ scene, spawn }), 380);
         window.setTimeout(() => set({ fading: false }), 760);
+      },
+
+      startDoorTransition: (kind) => {
+        if (get().fading || get().doorTransition) return;
+        set({
+          doorTransition: { seq: ++doorTransitionSeq, kind },
+          nearby: null,
+        });
+      },
+
+      setBedroomDoorOpen: (open) => {
+        const cur = get().bedroomDoorOpen;
+        if (cur === open) return;
+        if (open) {
+          sfx.doorOpen();
+          set({ bedroomDoorOpen: true });
+          get().showToast(giftConfig.flavor.bedroomDoorOpen);
+          trackActivity({
+            type: 'room',
+            label: 'Membuka pintu kamar tidur di dalam rumah',
+            step: get().step,
+          });
+        } else {
+          sfx.doorClose();
+          set({ bedroomDoorOpen: false });
+          get().showToast(giftConfig.flavor.bedroomDoorClose);
+        }
       },
 
       labelFor: (id) => {
@@ -354,12 +395,22 @@ export const useGame = create<GameState>()(
             return 'Lihat Rak Buku';
           case 'teaset':
             return 'Lihat Teh';
+          case 'bedroom_door':
+            return s.bedroomDoorOpen ? 'Tutup Pintu Kamar' : 'Buka Pintu Kamar';
+          case 'bed':
+            return 'Lihat Tempat Tidur';
+          case 'vanity':
+            return 'Ngaca di Cermin';
+          case 'wardrobe':
+            return 'Lihat Lemari';
+          case 'playcorner':
+            return `Sudut Main ${giftConfig.child.name}`;
         }
       },
 
       interact: (id) => {
         const s = get();
-        if (s.modal || s.dialogue || s.fading) return;
+        if (s.modal || s.dialogue || s.fading || s.doorTransition) return;
         const cfg = giftConfig;
         switch (id) {
           case 'mailbox':
@@ -367,7 +418,7 @@ export const useGame = create<GameState>()(
             return;
           case 'door':
             if (s.doorUnlocked) {
-              s.travel('interior', 'inside');
+              s.startDoorTransition('enter-house');
             } else if (s.hasKey) {
               sfx.chime();
               const nextStep = Math.max(s.step, 5);
@@ -377,7 +428,7 @@ export const useGame = create<GameState>()(
                 label: 'Bab 5: Membuka pintu rumah dan masuk menemui Nanda',
                 step: nextStep,
               });
-              s.travel('interior', 'inside');
+              s.startDoorTransition('enter-house');
             } else {
               sfx.locked();
               set({ modal: 'locked', nearby: null });
@@ -481,7 +532,7 @@ export const useGame = create<GameState>()(
             s.showToast(cfg.flavor.signpost);
             return;
           case 'exit':
-            s.travel('garden', 'door');
+            s.startDoorTransition('exit-house');
             return;
           case 'partner':
             if (s.partnerFollowing) {
@@ -573,6 +624,31 @@ export const useGame = create<GameState>()(
             return;
           case 'teaset':
             s.showToast(cfg.flavor.teaSet);
+            return;
+          case 'bedroom_door':
+            s.setBedroomDoorOpen(!s.bedroomDoorOpen);
+            return;
+          case 'bed':
+            sfx.click();
+            if (s.childFollowing) {
+              s.showToast(cfg.flavor.bedChild);
+            } else if (s.partnerFollowing) {
+              s.showToast(cfg.flavor.bedPartner);
+            } else {
+              s.showToast(cfg.flavor.bed);
+            }
+            return;
+          case 'vanity':
+            sfx.chime();
+            s.showToast(s.partnerFollowing ? cfg.flavor.vanityPartner : cfg.flavor.vanity);
+            return;
+          case 'wardrobe':
+            sfx.click();
+            s.showToast(cfg.flavor.wardrobe);
+            return;
+          case 'playcorner':
+            sfx.click();
+            s.showToast(s.childFollowing ? cfg.flavor.playcornerChild : cfg.flavor.playcorner);
             return;
         }
       },
@@ -685,6 +761,9 @@ export const useGame = create<GameState>()(
           dialogue: null,
           scene: 'garden',
           spawn: 'start',
+          fading: false,
+          doorTransition: null,
+          bedroomDoorOpen: false,
           laptopTab: 'letter',
           resetToken: s.resetToken + 1,
         }));

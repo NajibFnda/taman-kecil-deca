@@ -103,6 +103,19 @@ export const sfx = {
     noise(0.25, 0.1, 0, 400);
     tone({ freq: 220, dur: 0.2, type: 'triangle', vol: 0.08, slideTo: 330 });
   },
+  doorOpen: () => {
+    // Bunyi grendel kuningan + derit kayu hangat saat daun pintu berayun terbuka
+    tone({ freq: 720, dur: 0.045, type: 'square', vol: 0.06, slideTo: 540 });
+    noise(0.26, 0.08, 0.05, 520);
+    tone({ freq: 215, dur: 0.28, type: 'triangle', vol: 0.075, slideTo: 325, delay: 0.06 });
+    tone({ freq: 340, dur: 0.22, type: 'sine', vol: 0.04, slideTo: 420, delay: 0.12 });
+  },
+  doorClose: () => {
+    // Bunyi ayunan lembut + klik kayu menutup
+    noise(0.16, 0.065, 0, 460);
+    tone({ freq: 260, dur: 0.16, type: 'triangle', vol: 0.065, slideTo: 155 });
+    tone({ freq: 135, dur: 0.09, type: 'triangle', vol: 0.09, slideTo: 90, delay: 0.15 });
+  },
   blow: () => {
     noise(0.7, 0.18, 0, 1800);
     noise(0.5, 0.1, 0.15, 900);

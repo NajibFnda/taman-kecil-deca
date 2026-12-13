@@ -302,6 +302,163 @@ export function makeTextures() {
     true,
   );
 
+  // Dinding kamar tidur sage lembut & aksen titik keemasan hangat
+  const bedroomWallpaper = smoothTexture(
+    makeCanvas(128, 128, (ctx) => {
+      ctx.fillStyle = '#e7ede4';
+      ctx.fillRect(0, 0, 128, 128);
+      ctx.fillStyle = 'rgba(176, 196, 172, 0.32)';
+      for (let x = 0; x < 128; x += 16) ctx.fillRect(x, 0, 4, 128);
+      ctx.fillStyle = 'rgba(225, 196, 158, 0.38)';
+      for (let y = 16; y < 128; y += 32) {
+        for (let x = 8; x < 128; x += 32) {
+          ctx.beginPath();
+          ctx.arc(x, y, 2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    }),
+    true,
+  );
+
+  // Karpet kamar tidur pastel sage-krem hangat
+  const bedroomRug = smoothTexture(
+    makeCanvas(256, 176, (ctx) => {
+      ctx.fillStyle = '#f5f0e6';
+      ctx.fillRect(0, 0, 256, 176);
+      ctx.fillStyle = '#89a894';
+      ctx.fillRect(10, 8, 236, 160);
+      ctx.fillStyle = '#f7f2e8';
+      ctx.fillRect(20, 18, 216, 140);
+      ctx.fillStyle = '#dfb89d';
+      ctx.fillRect(28, 26, 200, 124);
+      ctx.strokeStyle = '#f7f2e8';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(38, 36, 180, 104);
+      // Motif bintang & hati lembut di karpet kamar
+      ctx.fillStyle = '#fbf6ee';
+      for (let gx = 58; gx <= 198; gx += 35) {
+        for (let gy = 56; gy <= 122; gy += 32) {
+          ctx.beginPath();
+          ctx.moveTo(gx, gy - 6);
+          ctx.lineTo(gx + 5, gy);
+          ctx.lineTo(gx, gy + 6);
+          ctx.lineTo(gx - 5, gy);
+          ctx.closePath();
+          ctx.fill();
+        }
+      }
+      ctx.fillStyle = '#dcd2c2';
+      for (let y = 10; y < 166; y += 6) {
+        ctx.fillRect(0, y, 8, 2);
+        ctx.fillRect(248, y, 8, 2);
+      }
+    }),
+    false,
+  );
+
+  // Gambar krayon Naca: Mama Deca, Papa Nanda, Naca & Mochi di taman
+  const nacaDrawing = smoothTexture(
+    makeCanvas(160, 112, (ctx) => {
+      ctx.fillStyle = '#fffaf0';
+      ctx.fillRect(0, 0, 160, 112);
+      // Langit & rumput krayon
+      ctx.fillStyle = '#c8e7f7';
+      ctx.fillRect(8, 8, 144, 62);
+      ctx.fillStyle = '#8bc47a';
+      ctx.fillRect(8, 70, 144, 34);
+      // Matahari tersenyum
+      ctx.fillStyle = '#f7cf54';
+      ctx.beginPath();
+      ctx.arc(132, 26, 11, 0, Math.PI * 2);
+      ctx.fill();
+      // Figur kecil: Mama (hijab krem), Naca (hijab pink), Papa (baju sage), Mochi (oranye)
+      const drawStick = (x: number, y: number, h: number, body: string, headTop: string) => {
+        ctx.fillStyle = body;
+        ctx.fillRect(x - 6, y - h + 14, 12, h - 18);
+        ctx.fillStyle = '#f7d7c0';
+        ctx.beginPath();
+        ctx.arc(x, y - h + 9, 7, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = headTop;
+        ctx.beginPath();
+        ctx.arc(x, y - h + 7, 7.5, Math.PI, Math.PI * 2);
+        ctx.fill();
+      };
+      drawStick(44, 86, 36, '#7da38a', '#f2ece1');
+      drawStick(72, 86, 25, '#a8c6a2', '#f2c8d2');
+      drawStick(100, 86, 38, '#6a8f6f', '#382b24');
+      // Mochi mungil
+      ctx.fillStyle = '#e89b4f';
+      ctx.beginPath();
+      ctx.arc(124, 83, 5, 0, Math.PI * 2);
+      ctx.fill();
+      // Hati merah mungil di atas keluarga
+      ctx.fillStyle = '#e05a6d';
+      ctx.beginPath();
+      ctx.arc(70, 34, 4, 0, Math.PI * 2);
+      ctx.arc(76, 34, 4, 0, Math.PI * 2);
+      ctx.lineTo(73, 42);
+      ctx.closePath();
+      ctx.fill();
+    }),
+    false,
+  );
+
+  // Lukisan dinding pemandangan malam berbintang hangat
+  const bedroomArt = smoothTexture(
+    makeCanvas(160, 112, (ctx) => {
+      const grad = ctx.createLinearGradient(0, 0, 0, 112);
+      grad.addColorStop(0, '#2a3c63');
+      grad.addColorStop(0.65, '#6a7ca8');
+      grad.addColorStop(1, '#e8b38c');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 160, 112);
+      // Bulan sabit & bintang
+      ctx.fillStyle = '#fff5cc';
+      ctx.beginPath();
+      ctx.arc(122, 28, 12, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#2f426a';
+      ctx.beginPath();
+      ctx.arc(127, 25, 10, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#fff8dc';
+      for (const [sx, sy] of [[28, 22], [54, 18], [84, 30], [42, 42], [96, 16], [142, 48]]) {
+        ctx.fillRect(sx, sy, 3, 3);
+      }
+      // Bukit hijau gelap di bawah
+      ctx.fillStyle = '#2d4b3b';
+      ctx.beginPath();
+      ctx.moveTo(0, 112);
+      ctx.quadraticCurveTo(45, 68, 95, 88);
+      ctx.quadraticCurveTo(132, 74, 160, 84);
+      ctx.lineTo(160, 112);
+      ctx.closePath();
+      ctx.fill();
+    }),
+    false,
+  );
+
+  // Papan nama kayu pintu kamar di dalam rumah
+  const roomPlaque = smoothTexture(
+    makeCanvas(192, 64, (ctx) => {
+      ctx.fillStyle = '#472c1c';
+      ctx.fillRect(0, 0, 192, 64);
+      ctx.fillStyle = '#f5ead6';
+      ctx.fillRect(6, 6, 180, 52);
+      ctx.strokeStyle = '#b5452f';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(10, 10, 172, 44);
+      ctx.fillStyle = '#3b2416';
+      ctx.font = 'bold 20px monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('KAMAR TIDUR', 96, 33);
+    }),
+    false,
+  );
+
   // Karpet motif geometris terakota-teal berumbai halus
   const rug = smoothTexture(
     makeCanvas(256, 176, (ctx) => {
@@ -518,7 +675,12 @@ export function makeTextures() {
     stone,
     brick,
     wallpaper,
+    bedroomWallpaper,
     rug,
+    bedroomRug,
+    nacaDrawing,
+    bedroomArt,
+    roomPlaque,
     awning,
     arcadeAwning,
     arcadeScreen,

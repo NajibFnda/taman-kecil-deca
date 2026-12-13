@@ -44,6 +44,13 @@ export interface World {
   groundHeight: (x: number, z: number) => number;
   /** Opsional: warna pencahayaan lingkungan untuk sprite 2D (siang/senja/malam + pendar lentera/api). */
   spriteTintAt?: (x: number, z: number, out: THREE.Color) => void;
+  /** Opsional: buka/tutup pintu depan rumah eksterior dengan animasi engsel 3D (0 = tutup, 1 = terbuka). */
+  setFrontDoorTarget?: (open: number, instant?: boolean) => void;
+  /** Opsional: posisi ambang pintu masuk rumah (garden) untuk animasi berjalan melewati pintu. */
+  doorAnchors?: {
+    porch: { x: number; z: number };
+    inside: { x: number; z: number };
+  };
   update: (dt: number, t: number, player: THREE.Vector3) => void;
   dispose: () => void;
 }

@@ -9,6 +9,7 @@ interface WorldCanvasProps {
 export function WorldCanvas({ engineRef }: WorldCanvasProps) {
   const hostRef = useRef<HTMLDivElement>(null);
   const promptRef = useRef<HTMLButtonElement>(null);
+  const lastResetRef = useRef<number>(-1);
   const [webglError, setWebglError] = useState<string | null>(null);
 
   const scene = useGame((s) => s.scene);
@@ -49,7 +50,13 @@ export function WorldCanvas({ engineRef }: WorldCanvasProps) {
   }, [engineRef]);
 
   useEffect(() => {
-    engineRef.current?.mountPlayer(scene, spawn, true);
+    const eng = engineRef.current;
+    if (!eng) return;
+    const isReset = lastResetRef.current !== -1 && resetToken !== lastResetRef.current;
+    lastResetRef.current = resetToken;
+    if (isReset || eng.getActiveScene() !== scene) {
+      eng.mountPlayer(scene, spawn, true);
+    }
   }, [scene, spawn, resetToken, engineRef]);
 
   if (webglError) {

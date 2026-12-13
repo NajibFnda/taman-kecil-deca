@@ -4,7 +4,7 @@ import { giftConfig } from '../config/giftConfig';
 import { useGame, type EmoteId, type InteractId, type SceneId } from '../state/gameStore';
 import { EmoteBubbleManager } from './emoteBubbles';
 import { buildGardenWorld } from './gardenScene';
-import { buildInteriorWorld } from './interiorScene';
+import { buildInteriorWorld, INTERIOR_CHILD_POS, INTERIOR_PARTNER_POS } from './interiorScene';
 import { createCharacterSheet, type Dir } from './pixelSprites';
 import { loadSpriteTextureInto } from './spriteAssets';
 import { makeTextures, smoothTexture } from './textures';
@@ -13,8 +13,22 @@ import type { Interactable, World } from './types';
 const DIR_ROW: Record<Dir, number> = { down: 0, up: 1, left: 2, right: 3 };
 const PLAYER_RADIUS = 0.36;
 const MOVE_SPEED = 5.2;
-const INTERIOR_PARTNER_POS = new THREE.Vector3(0.35, 0, -2.05);
-const INTERIOR_CHILD_POS = new THREE.Vector3(-1.15, 0, -2.05);
+
+type DoorTransitionPhase =
+  | 'open-and-align'
+  | 'walk-in'
+  | 'fade-out'
+  | 'arrive-step'
+  | 'walk-out-inside'
+  | 'step-out-garden'
+  | 'close-door';
+
+interface ActiveDoorTransition {
+  kind: 'enter-house' | 'exit-house';
+  phase: DoorTransitionPhase;
+  timer: number;
+  startPos: THREE.Vector3;
+}
 
 export interface PromptProjection {
   id: InteractId;
@@ -70,6 +84,8 @@ export class GameEngine {
   private lastFaceCameraSeq = 0;
   private faceCameraLock = false;
   private formationSide: 1 | -1 = 1;
+  private lastDoorTransitionSeq = 0;
+  private activeTransition: ActiveDoorTransition | null = null;
 
   private keys = new Set<string>();
   private joy = { x: 0, y: 0 };
@@ -131,6 +147,8 @@ export class GameEngine {
         () => useGame.getState().partnerFollowing,
         () => useGame.getState().childFollowing,
         () => useGame.getState().catPetSeq,
+        () => useGame.getState().bedroomDoorOpen,
+        () => useGame.getState().timeOfDay,
       ),
     };
 
@@ -209,7 +227,15 @@ export class GameEngine {
     return this.worlds[this.activeScene];
   }
 
-  mountPlayer(sceneId: SceneId, spawnKey: string, snapCamera = false) {
+  getActiveScene(): SceneId {
+    return this.activeScene;
+  }
+
+  mountPlayer(sceneId: SceneId, spawnKey: string, snapCamera = false, keepTransition = false) {
+    if (!keepTransition) {
+      this.activeTransition = null;
+      this.worlds.garden.setFrontDoorTarget?.(0, true);
+    }
     // Lepas dari scene lama
     this.emotes.clearScene(this.worlds[this.activeScene].scene);
     this.worlds[this.activeScene].scene.remove(
@@ -306,7 +332,7 @@ export class GameEngine {
 
   private canControl(): boolean {
     const s = useGame.getState();
-    return s.started && !s.modal && !s.dialogue && !s.fading;
+    return s.started && !s.modal && !s.dialogue && !s.fading && !s.doorTransition && this.activeTransition === null;
   }
 
   private onBlur = () => {
@@ -567,7 +593,7 @@ export class GameEngine {
       }
     } else if (!this.companionMounted) {
       if (this.activeScene === 'interior') {
-        this.companionPos.set(0.35, 0, -2.05);
+        this.companionPos.copy(INTERIOR_PARTNER_POS);
       } else {
         this.companionPos.set(this.playerPos.x + 1.08, this.playerPos.y, this.playerPos.z);
       }
@@ -592,7 +618,7 @@ export class GameEngine {
       }
     } else if (!this.childMounted) {
       if (this.activeScene === 'interior') {
-        this.childPos.set(-1.15, 0, -2.05);
+        this.childPos.copy(INTERIOR_CHILD_POS);
       } else {
         this.childPos.set(this.playerPos.x + 0.88, this.playerPos.y, this.playerPos.z + 0.04);
       }
@@ -622,9 +648,12 @@ export class GameEngine {
     }
 
     const both = this.companionMounted && this.childMounted;
+    const allowFamilyMove = this.canControl() || this.activeTransition !== null;
     // Saat jalan ke depan/belakang (down/up) atau saat Hadap Kamera aktif -> formasi sebelahan (Naca di tengah!)
+    // Saat sedang melewati pintu (activeTransition), baris beriringan mengikuti trail agar lewat ambang pintu rapi!
     const wantSideBySide =
-      this.faceCameraLock || this.playerDir === 'down' || this.playerDir === 'up';
+      this.activeTransition === null &&
+      (this.faceCameraLock || this.playerDir === 'down' || this.playerDir === 'up');
     const side: 1 | -1 | 0 = wantSideBySide
       ? this.pickSideOffset(both ? [0.88, 1.76] : this.childMounted ? [0.95] : [1.08])
       : 0;
@@ -641,7 +670,7 @@ export class GameEngine {
       const dist = Math.hypot(dx, dz);
       let movedChild = 0;
 
-      if (dist > 0.015 && this.canControl()) {
+      if (dist > 0.015 && allowFamilyMove) {
         const catchup = dist > 1.8 ? 1.24 : 1.05;
         const move = Math.min(dist, MOVE_SPEED * catchup * dt);
         this.childPos.x += (dx / dist) * move;
@@ -651,7 +680,9 @@ export class GameEngine {
       this.childPos.y = w.groundHeight(this.childPos.x, this.childPos.z);
 
       const inSideSync = side !== 0 && this.playerMoving && !this.faceCameraLock;
-      const childWalking = this.canControl() && (inSideSync || (this.playerMoving && !this.faceCameraLock && movedChild > 0.004) || dist > 0.05);
+      const childWalking =
+        allowFamilyMove &&
+        (inSideSync || (this.playerMoving && !this.faceCameraLock && movedChild > 0.004) || dist > 0.05);
 
       if (childWalking) {
         if (inSideSync || (side !== 0 && dist < 0.7 && (this.playerDir === 'down' || this.playerDir === 'up'))) {
@@ -696,7 +727,7 @@ export class GameEngine {
       const dist = Math.hypot(dx, dz);
       let movedPartner = 0;
 
-      if (dist > 0.015 && this.canControl()) {
+      if (dist > 0.015 && allowFamilyMove) {
         const catchup = dist > 1.8 ? 1.24 : 1.05;
         const move = Math.min(dist, MOVE_SPEED * catchup * dt);
         this.companionPos.x += (dx / dist) * move;
@@ -706,7 +737,9 @@ export class GameEngine {
       this.companionPos.y = w.groundHeight(this.companionPos.x, this.companionPos.z);
 
       const inSideSync = side !== 0 && this.playerMoving && !this.faceCameraLock;
-      const partnerWalking = this.canControl() && (inSideSync || (this.playerMoving && !this.faceCameraLock && movedPartner > 0.004) || dist > 0.05);
+      const partnerWalking =
+        allowFamilyMove &&
+        (inSideSync || (this.playerMoving && !this.faceCameraLock && movedPartner > 0.004) || dist > 0.05);
 
       if (partnerWalking) {
         if (inSideSync || (side !== 0 && dist < 0.7 && (this.playerDir === 'down' || this.playerDir === 'up'))) {
@@ -740,7 +773,190 @@ export class GameEngine {
     }
   }
 
+  private updateDoorTransition(dt: number) {
+    const st = useGame.getState();
+    const pending = st.doorTransition;
+
+    if (pending && pending.seq !== this.lastDoorTransitionSeq) {
+      this.lastDoorTransitionSeq = pending.seq;
+      this.keys.clear();
+      this.walkTarget = null;
+      this.pendingInteract = null;
+      this.faceCameraLock = false;
+      this.stepTimer = 0.16;
+
+      if (pending.kind === 'enter-house') {
+        sfx.doorOpen();
+        this.worlds.garden.setFrontDoorTarget?.(1);
+        this.activeTransition = {
+          kind: 'enter-house',
+          phase: 'open-and-align',
+          timer: 0,
+          startPos: this.playerPos.clone(),
+        };
+      } else {
+        sfx.doorOpen();
+        this.activeTransition = {
+          kind: 'exit-house',
+          phase: 'walk-out-inside',
+          timer: 0,
+          startPos: this.playerPos.clone(),
+        };
+      }
+    }
+
+    const tr = this.activeTransition;
+    if (!tr) return;
+
+    const animDt = Math.max(dt, 0.016);
+    tr.timer += animDt;
+    const gardenAnchors = this.worlds.garden.doorAnchors ?? {
+      porch: { x: 0, z: -12.05 },
+      inside: { x: 0, z: -14.35 },
+    };
+
+    const advanceWalkAnim = (dir: Dir, moving: boolean) => {
+      this.playerDir = dir;
+      this.playerMoving = moving;
+      if (moving) {
+        this.walkAnim += animDt * 7.8;
+        this.syncPlayerVisual(Math.floor(this.walkAnim) % 4);
+        this.stepTimer += animDt;
+        if (this.stepTimer >= 0.25) {
+          this.stepTimer = 0;
+          this.stepAlt = !this.stepAlt;
+          sfx.step(this.stepAlt);
+        }
+      } else {
+        this.walkAnim = 0.85;
+        this.syncPlayerVisual(0);
+      }
+    };
+
+    if (tr.kind === 'enter-house') {
+      if (tr.phase === 'open-and-align') {
+        // Sambil daun pintu berayun terbuka ke dalam, arahkan Deca rapi ke tengah beranda menghadap pintu
+        const dx = gardenAnchors.porch.x - this.playerPos.x;
+        const dz = gardenAnchors.porch.z - this.playerPos.z;
+        const dist = Math.hypot(dx, dz);
+        if (dist > 0.08) {
+          const step = Math.min(dist, MOVE_SPEED * 0.9 * animDt);
+          this.playerPos.x += (dx / dist) * step;
+          this.playerPos.z += (dz / dist) * step;
+          this.playerPos.y = this.world.groundHeight(this.playerPos.x, this.playerPos.z);
+          advanceWalkAnim(Math.abs(dx) > Math.abs(dz) ? (dx < 0 ? 'left' : 'right') : dz < 0 ? 'up' : 'down', true);
+        } else {
+          this.playerPos.x = gardenAnchors.porch.x;
+          this.playerPos.z = gardenAnchors.porch.z;
+          this.playerPos.y = this.world.groundHeight(this.playerPos.x, this.playerPos.z);
+          advanceWalkAnim('up', false);
+        }
+        if (tr.timer >= 0.52) {
+          tr.phase = 'walk-in';
+          tr.timer = 0;
+          tr.startPos.copy(this.playerPos);
+        }
+      } else if (tr.phase === 'walk-in') {
+        // Deca berjalan melewati pintu depan yang sudah terbuka menuju ruang lorong hangat!
+        const dur = 0.52;
+        const p = Math.min(1, tr.timer / dur);
+        this.playerPos.x = THREE.MathUtils.lerp(tr.startPos.x, gardenAnchors.inside.x, p);
+        this.playerPos.z = THREE.MathUtils.lerp(tr.startPos.z, gardenAnchors.inside.z, p);
+        this.playerPos.y = this.world.groundHeight(this.playerPos.x, this.playerPos.z);
+        advanceWalkAnim('up', true);
+        if (p >= 1) {
+          tr.phase = 'fade-out';
+          tr.timer = 0;
+          useGame.setState({ fading: true });
+        }
+      } else if (tr.phase === 'fade-out') {
+        this.playerPos.z -= animDt * 1.1;
+        advanceWalkAnim('up', true);
+        if (tr.timer >= 0.34) {
+          this.worlds.garden.setFrontDoorTarget?.(0, true);
+          this.mountPlayer('interior', 'inside_entry', true, true);
+          useGame.setState({ scene: 'interior', spawn: 'inside', fading: false });
+          tr.phase = 'arrive-step';
+          tr.timer = 0;
+          tr.startPos.copy(this.playerPos);
+        }
+      } else if (tr.phase === 'arrive-step') {
+        // Melangkah masuk lembut dari ambang keset ke tengah Ruang Tamu
+        const dur = 0.36;
+        const p = Math.min(1, tr.timer / dur);
+        this.playerPos.x = 0;
+        this.playerPos.z = THREE.MathUtils.lerp(tr.startPos.z, 3.25, p);
+        this.playerPos.y = 0;
+        advanceWalkAnim('up', p < 1);
+        if (p >= 1) {
+          this.activeTransition = null;
+          advanceWalkAnim('up', false);
+          useGame.setState({ doorTransition: null });
+        }
+      }
+      return;
+    }
+
+    // Animasi keluar dari rumah ke taman: jalan ke ambang -> keluar pintu terbuka -> pintu menutup di belakang!
+    if (tr.phase === 'walk-out-inside') {
+      const dur = 0.34;
+      const p = Math.min(1, tr.timer / dur);
+      this.playerPos.x = THREE.MathUtils.lerp(tr.startPos.x, 0, p);
+      this.playerPos.z = THREE.MathUtils.lerp(tr.startPos.z, 4.95, p);
+      this.playerPos.y = 0;
+      advanceWalkAnim('down', true);
+      if (p >= 1) {
+        tr.phase = 'fade-out';
+        tr.timer = 0;
+        useGame.setState({ fading: true });
+      }
+    } else if (tr.phase === 'fade-out') {
+      advanceWalkAnim('down', true);
+      if (tr.timer >= 0.32) {
+        this.worlds.garden.setFrontDoorTarget?.(1, true);
+        this.mountPlayer('garden', 'door', true, true);
+        // Mulai dari dalam lorong pintu terbuka agar Deca terlihat berjalan KELUAR melewati pintu!
+        this.playerPos.set(gardenAnchors.inside.x, this.worlds.garden.groundHeight(0, gardenAnchors.inside.z), gardenAnchors.inside.z + 0.15);
+        this.playerDir = 'down';
+        this.trail = [{ x: this.playerPos.x, z: this.playerPos.z - 0.5 }];
+        if (this.childMounted) {
+          this.childPos.set(this.playerPos.x, this.playerPos.y, this.playerPos.z - 0.35);
+          this.syncChildVisual(0);
+        }
+        if (this.companionMounted) {
+          this.companionPos.set(this.playerPos.x, this.playerPos.y, this.playerPos.z - 0.65);
+          this.syncCompanionVisual(0);
+        }
+        this.syncPlayerVisual(0);
+        useGame.setState({ scene: 'garden', spawn: 'door', fading: false });
+        tr.phase = 'step-out-garden';
+        tr.timer = 0;
+        tr.startPos.copy(this.playerPos);
+      }
+    } else if (tr.phase === 'step-out-garden') {
+      const dur = 0.58;
+      const p = Math.min(1, tr.timer / dur);
+      this.playerPos.x = THREE.MathUtils.lerp(tr.startPos.x, 0, p);
+      this.playerPos.z = THREE.MathUtils.lerp(tr.startPos.z, -11.35, p);
+      this.playerPos.y = this.world.groundHeight(this.playerPos.x, this.playerPos.z);
+      advanceWalkAnim('down', p < 1);
+      if (p >= 1) {
+        tr.phase = 'close-door';
+        tr.timer = 0;
+        this.worlds.garden.setFrontDoorTarget?.(0);
+        sfx.doorClose();
+      }
+    } else if (tr.phase === 'close-door') {
+      advanceWalkAnim('down', false);
+      if (tr.timer >= 0.42) {
+        this.activeTransition = null;
+        useGame.setState({ doorTransition: null });
+      }
+    }
+  }
+
   private updateMovement(dt: number) {
+    if (this.activeTransition) return;
     if (!this.canControl()) {
       this.playerMoving = false;
       this.syncPlayerVisual(0);
@@ -935,9 +1151,17 @@ export class GameEngine {
 
     const cx = THREE.MathUtils.clamp(this.playerPos.x, w.cameraClamp.minX, w.cameraClamp.maxX);
     const cz = THREE.MathUtils.clamp(this.playerPos.z, w.cameraClamp.minZ, w.cameraClamp.maxZ);
-    const desiredX = cx + w.cameraOffset.x;
-    const desiredY = this.playerPos.y + w.cameraOffset.y;
-    const desiredZ = cz + w.cameraOffset.z;
+    const doorZoom =
+      this.activeScene === 'garden' &&
+      this.activeTransition !== null &&
+      (this.activeTransition.phase === 'open-and-align' ||
+        this.activeTransition.phase === 'walk-in' ||
+        this.activeTransition.phase === 'step-out-garden')
+        ? 0.78
+        : 1;
+    const desiredX = cx + w.cameraOffset.x * doorZoom;
+    const desiredY = this.playerPos.y + w.cameraOffset.y * doorZoom;
+    const desiredZ = cz + w.cameraOffset.z * doorZoom;
 
     const k = 1 - Math.exp(-dt * 6.5);
     this.camera.position.x += (desiredX - this.camera.position.x) * k;
@@ -967,8 +1191,10 @@ export class GameEngine {
         heightOffset: 2.95,
       });
 
-      // Jika Nanda berada di ruangan yang sama (ikut jalan atau menunggu di ruang tamu), Nanda membalas otomatis!
-      const partnerPresent = this.companionMounted || this.activeScene === 'interior';
+      // Jika Nanda berada di ruangan yang sama (ikut jalan atau dekat di ruang tamu), Nanda membalas otomatis!
+      const partnerPresent =
+        this.companionMounted ||
+        (this.activeScene === 'interior' && this.playerPos.distanceTo(INTERIOR_PARTNER_POS) < 9.5);
       if (partnerPresent) {
         const reply: EmoteId = emote === 'sparkle' ? 'heart' : emote;
         this.emotes.spawn({
@@ -981,7 +1207,9 @@ export class GameEngine {
         });
       }
       // Jika Naca berada di ruangan yang sama, Naca ikut membalas emote dengan ceria!
-      const childPresent = this.childMounted || this.activeScene === 'interior';
+      const childPresent =
+        this.childMounted ||
+        (this.activeScene === 'interior' && this.playerPos.distanceTo(INTERIOR_CHILD_POS) < 9.5);
       if (childPresent) {
         const childReply: EmoteId = emote === 'music' ? 'smile' : emote;
         this.emotes.spawn({
@@ -1056,6 +1284,7 @@ export class GameEngine {
     const paused = useGame.getState().motionPaused;
     if (!paused) this.worldTime += dt;
 
+    this.updateDoorTransition(dt);
     this.updateMovement(dt);
     this.updateFamily(dt);
     this.world.update(paused ? 0 : dt, this.worldTime, this.playerPos);
