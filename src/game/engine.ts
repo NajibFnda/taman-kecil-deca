@@ -79,6 +79,7 @@ export class GameEngine {
   private emotes = new EmoteBubbleManager();
   private lastEmoteSeq = 0;
   private lastFwEmoteSeq = 0;
+  private lastFlowerEmoteSeq = 0;
   private lastChickenEmoteSeq = 0;
   private lastCatEmoteSeq = 0;
   private lastFaceCameraSeq = 0;
@@ -137,6 +138,7 @@ export class GameEngine {
         () => useGame.getState().hasKey,
         () => useGame.getState().timeOfDay,
         () => useGame.getState().fountainSplashSeq,
+        () => useGame.getState().flowerPetalSeq,
         () => useGame.getState().fireworkSeq,
         () => useGame.getState().chickenPetSeq,
       ),
@@ -1241,6 +1243,38 @@ export class GameEngine {
             heightOffset: 2.95,
             delay: 0.7,
             onShow: () => sfx.emoteReply(),
+          });
+        }
+      }
+    }
+
+    if (s.flowerPetalSeq !== this.lastFlowerEmoteSeq) {
+      this.lastFlowerEmoteSeq = s.flowerPetalSeq;
+      if (this.activeScene === 'garden') {
+        this.emotes.spawn({
+          scene,
+          emote: 'heart',
+          getAnchor: () => this.playerPos,
+          heightOffset: 2.95,
+          delay: 0.15,
+        });
+        if (this.companionMounted) {
+          this.emotes.spawn({
+            scene,
+            emote: 'smile',
+            getAnchor: () => this.companionPos,
+            heightOffset: 2.95,
+            delay: 0.45,
+          });
+        }
+        if (this.childMounted) {
+          this.emotes.spawn({
+            scene,
+            emote: 'sparkle',
+            getAnchor: () => this.childPos,
+            heightOffset: 2.25,
+            baseScale: 0.78,
+            delay: 0.65,
           });
         }
       }

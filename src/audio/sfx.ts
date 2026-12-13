@@ -193,6 +193,13 @@ export const sfx = {
     tone({ freq: 980, dur: 0.08, type: 'triangle', vol: 0.11, slideTo: 1320 });
     tone({ freq: 1320, dur: 0.1, type: 'triangle', vol: 0.11, delay: 0.1 });
   },
+  // Hembusan kelopak bunga & lonceng lembut di taman bunga pink
+  flowerBreeze: () => {
+    noise(0.28, 0.055, 0, 1900);
+    [79, 83, 86, 91, 95].forEach((m, i) =>
+      tone({ freq: N(m), dur: 0.24, type: 'sine', vol: 0.075, delay: 0.03 + i * 0.055 }),
+    );
+  },
   catchGood: () => {
     [76, 81, 84, 88, 93].forEach((m, i) =>
       tone({ freq: N(m), dur: 0.24, type: 'triangle', vol: 0.1, delay: i * 0.065 }),

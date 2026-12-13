@@ -34,6 +34,7 @@ export type InteractId =
   | 'chicken'
   | 'cat'
   | 'fountain'
+  | 'flowergarden'
   | 'campfire'
   | 'windmill'
   | 'signpost'
@@ -105,6 +106,8 @@ interface GameState extends Progress {
   resetToken: number;
   /** Naik setiap kali Deca melempar koin di Air Mancur untuk memicu riak air 3D. */
   fountainSplashSeq: number;
+  /** Naik setiap kali Deca menghirup wangi taman bunga pink untuk memicu kelopak melayang 3D. */
+  flowerPetalSeq: number;
   /** Naik setiap kali kembang api ulang tahun dinyalakan di taman. */
   fireworkSeq: number;
   /** Naik setiap kali Deca mengelus ayam terdekat agar ayam melompat + keluar hati. */
@@ -166,6 +169,7 @@ const initialProgress: Progress = {
 let toastSeq = 0;
 let doorTransitionSeq = 0;
 let fountainLineIdx = 0;
+let flowerLineIdx = 0;
 let chickenLineIdx = 0;
 let catLineIdx = 0;
 let emoteSeq = 0;
@@ -190,6 +194,7 @@ export const useGame = create<GameState>()(
       laptopTab: 'letter',
       resetToken: 0,
       fountainSplashSeq: 0,
+      flowerPetalSeq: 0,
       fireworkSeq: 0,
       chickenPetSeq: 0,
       catPetSeq: 0,
@@ -375,6 +380,8 @@ export const useGame = create<GameState>()(
             return `Elus ${giftConfig.cat.name}`;
           case 'fountain':
             return 'Lempar Koin Harapan';
+          case 'flowergarden':
+            return 'Hirup Wangi Bunga';
           case 'campfire':
             return 'Hangatkan Diri';
           case 'windmill':
@@ -509,6 +516,35 @@ export const useGame = create<GameState>()(
               fountainLineIdx += 1;
               s.showToast(line);
             }
+            return;
+          }
+          case 'flowergarden': {
+            sfx.flowerBreeze();
+            set((st) => ({ flowerPetalSeq: st.flowerPetalSeq + 1 }));
+            if (s.childFollowing) {
+              s.setDialogue({
+                speaker: cfg.child.name,
+                portrait: 'child',
+                lines: cfg.flowerGarden.trioLines,
+              });
+            } else if (s.partnerFollowing) {
+              s.setDialogue({
+                speaker: cfg.senderName,
+                portrait: 'partner',
+                lines: cfg.flowerGarden.partnerLines,
+              });
+            } else {
+              const list = cfg.flowerGarden.soloLines;
+              const line = list[flowerLineIdx % list.length];
+              flowerLineIdx += 1;
+              s.showToast(line);
+            }
+            trackActivity({
+              type: 'flowers',
+              label: 'Menikmati taman bunga pink di sekeliling air mancur',
+              detail: s.childFollowing ? 'Bersama Nanda & Naca' : s.partnerFollowing ? 'Bersama Nanda' : undefined,
+              step: s.step,
+            });
             return;
           }
           case 'campfire':

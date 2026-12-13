@@ -362,6 +362,24 @@ export const giftConfig = {
     launchedWithPartner: `${SENDER}: "Selamat ulang tahun lagi ya, sayaangg. Cantik banget kembang apinya!"`,
   },
 
+  /** Interaksi taman bunga pink cerah di sekeliling kolam air mancur. */
+  flowerGarden: {
+    soloLines: [
+      'Wangi lembut bunga pink menyapa, kelopak sakura kecil beterbangan ditiup angin taman!',
+      'Taman bunga pink di sekeliling air mancur ini mekar paling cerah hari ini, spesial untuk ulang tahunmu.',
+      'Kupu-kupu kecil ikut menari di atas bunga mawar pink dan sakura pastel. Rasanya adem banget.',
+      'Kelopak bunga pinknya berkilau lembut terkena sinar matahari, manis seperti senyummu hari ini!',
+    ],
+    partnerLines: [
+      `Aku sengaja tanam taman bunga pink cerah mengelilingi air mancur ini buat kamu, ${RECIPIENT}.`,
+      'Setiap kelopaknya mekar pas hari ulang tahunmu. Boleh foto-foto atau santai di sini selama kamu mau ya, sayaangg.',
+    ],
+    trioLines: [
+      `Waaah bunganya pink semuaaa! Cantik banget, Mama ${RECIPIENT}!`,
+      `Kata Papa ${SENDER}, taman bunga pink ini ditanam khusus buat ulang tahun Mama. Naca mau petik satu buat diselipin di hijab Mama hihi!`,
+    ],
+  },
+
   /** Mini-game Mancing Santai di Sungai. */
   fishing: {
     title: 'Mancing Santai di Sungai',

@@ -91,6 +91,29 @@ interface FireworkBurst {
   duration: number;
 }
 
+interface GardenButterfly {
+  group: THREE.Group;
+  wingL: THREE.Mesh;
+  wingR: THREE.Mesh;
+  angle: number;
+  speed: number;
+  radius: number;
+  baseY: number;
+  phase: number;
+}
+
+interface FloatingPetal {
+  mesh: THREE.Mesh;
+  vx: number;
+  vy: number;
+  vz: number;
+  spinX: number;
+  spinY: number;
+  spinZ: number;
+  age: number;
+  duration: number;
+}
+
 /**
  * Taman Kecil 2.5D Luas (area jelajah 41x44m di tengah lembah hutan 88x92m):
  * - Zona 1 (Selatan): Gerbang taman bunga, kotak surat, area api unggun piknik (timur), sudut gerobak bunga (barat)
@@ -104,6 +127,7 @@ export function buildGardenWorld(
   getHasKey: () => boolean,
   getTimeOfDay: () => TimeOfDay,
   getFountainSeq: () => number,
+  getFlowerPetalSeq: () => number,
   getFireworkSeq: () => number,
   getChickenPetSeq: () => number,
 ): World {
@@ -431,11 +455,28 @@ export function buildGardenWorld(
   addPathWithCurbs(14.0, 2.2, -8.55, 0, 5.4, branchLongMat, true);
   addPathWithCurbs(13.2, 2.0, 8.15, 0, 5.2, branchLongMat, true);
 
-  // Cabang teras atas (air mancur timur & kebun kincir angin barat)
-  addPathWithCurbs(8.2, 1.9, 5.75, 1.2, -9.5, branchMedMat, true);
+  // Cabang teras atas (taman bunga air mancur timur & kebun kincir angin barat)
+  addPathWithCurbs(6.1, 1.9, 4.65, 1.2, -9.5, branchMedMat, true);
   addPathWithCurbs(8.4, 1.9, -5.85, 1.2, -9.5, branchMedMat, true);
-  // Alun-alun batu kecil mengelilingi air mancur
-  walkables.push(addBox(4.8, 0.06, 4.8, track(new THREE.MeshStandardMaterial({ map: track(repeated(tex.path, 2.5, 2.5)), roughness: 0.9 })), 10.6, 1.22, -9.5, false, true));
+  // Plaza batu bundar melingkari kolam air mancur (radius 3.34m, jalur keliling 360 derajat!)
+  const plazaPathMat = track(
+    new THREE.MeshStandardMaterial({ map: track(repeated(tex.path, 3.2, 3.2)), roughness: 0.9 }),
+  );
+  const fountainPlaza = addMesh(
+    new THREE.CylinderGeometry(3.34, 3.4, 0.08, 36),
+    plazaPathMat,
+    10.6,
+    1.23,
+    -9.5,
+    false,
+    true,
+  );
+  walkables.push(fountainPlaza);
+  // Lis hias batu terang melingkar di sekeliling dasar kolam & sambungan jalan menuju bangku selatan
+  const plazaInlayGeo = track(new THREE.RingGeometry(1.52, 1.82, 32));
+  plazaInlayGeo.rotateX(-Math.PI / 2);
+  addMesh(plazaInlayGeo, curbLight, 10.6, 1.275, -9.5, false, true);
+  walkables.push(addBox(2.05, 0.06, 1.9, plazaPathMat, 10.6, 1.22, -6.45, false, true));
 
   // ------------------------------------------------------------------
   // 3. Pagar putih taman luas (41x44m)
@@ -691,39 +732,278 @@ export function buildGardenWorld(
     smokePuffs.push(addMesh(new THREE.DodecahedronGeometry(0.32, 1), smokeMat, 3.65, 9.2 + i * 0.75, -17.65, false, false));
   }
 
-  // Taman Air Mancur Harapan (Teras Atas Timur) + riak koin harapan
+  // Taman Air Mancur Harapan + Taman Bunga Pink Melingkar (Teras Atas Timur)
+  const FX = 10.6;
+  const FY = 1.2;
+  const FZ = -9.5;
+
   const fountainModel = placeModel(
     scene,
     '/models/town/fountain-round-detail.glb',
-    { x: 10.6, y: 1.2, z: -9.5, targetWidth: 2.8 },
+    { x: FX, y: FY, z: FZ, targetWidth: 2.8 },
     isDisposed,
   );
-  const fountainHit = addBox(2.6, 1.6, 2.6, invisibleWalkMat, 10.6, 2.0, -9.5, false, false);
+  const fountainHit = addBox(2.5, 1.6, 2.5, invisibleWalkMat, FX, FY + 0.8, FZ, false, false);
   const rippleGeo = track(new THREE.RingGeometry(0.18, 0.3, 24));
   rippleGeo.rotateX(-Math.PI / 2);
   const rippleMat = track(
     new THREE.MeshBasicMaterial({ color: '#e6f7ff', transparent: true, opacity: 0, side: THREE.DoubleSide }),
   );
   const fountainRipple = new THREE.Mesh(rippleGeo, rippleMat);
-  fountainRipple.position.set(10.6, 1.88, -9.5);
+  fountainRipple.position.set(FX, FY + 0.68, FZ);
   scene.add(fountainRipple);
   let lastFountainSeq = getFountainSeq();
   let rippleAge = 99;
 
-  colliders.push(boxAt(10.6, -9.5, 2.6, 2.6));
+  colliders.push(boxAt(FX, FZ, 2.5, 2.5));
   interactables.push({
     id: 'fountain',
-    pos: new THREE.Vector3(10.6, 1.2, -9.5),
-    radius: 2.85,
+    pos: new THREE.Vector3(FX, FY, FZ),
+    radius: 2.65,
     markerHeight: 2.2,
     hit: [fountainHit, fountainModel],
   });
-  placeModel(scene, '/models/town/stall-bench.glb', { x: 10.6, y: 1.2, z: -6.2, rotY: Math.PI / 2, targetHeight: 0.68 }, isDisposed);
-  colliders.push(boxAt(10.6, -6.2, 1.8, 0.7));
-  for (const hx of [8.4, 12.8]) {
-    placeModel(scene, '/models/town/hedge.glb', { x: hx, y: 1.2, z: -12.8, rotY: Math.PI / 2, targetHeight: 1.05 }, isDisposed);
-    colliders.push(boxAt(hx, -12.8, 2.2, 0.85));
+
+  // Cincin Bedengan Taman Bunga Cerah Dominan Pink mengelilingi kolam air mancur
+  const flowerGardenGroup = new THREE.Group();
+  scene.add(flowerGardenGroup);
+
+  const gardenSoilMat = stdMat('#5f412c', 0.95);
+  const gardenStoneMat = stdMat('#dfd7c8', 0.84);
+  const gardenHedgeMat = stdMat('#3f8d3d', 0.88);
+  const pinkRoseMats = [
+    stdMat('#ff5c96', 0.58),
+    stdMat('#ff85b5', 0.58),
+    stdMat('#ffb3d3', 0.6),
+    stdMat('#fff3f8', 0.6),
+  ];
+  const pinkBloomGeo = track(new THREE.SphereGeometry(0.115, 8, 8));
+
+  // Palet bunga cerah dominan pink (~82% gradasi pink & putih-pink, ~18% aksen kuning cerah)
+  const pinkFlowerSpecs: { url: string; recolor: Record<string, string> }[] = [
+    { url: '/models/nature/flower_redA.glb', recolor: { grass: '#4da647', colorRed: '#ff5d97' } },
+    { url: '/models/nature/flower_purpleA.glb', recolor: { grass: '#52ad4c', colorPurple: '#ff87b8' } },
+    { url: '/models/nature/flower_redA.glb', recolor: { grass: '#59b551', colorRed: '#ffb0d1' } },
+    { url: '/models/nature/flower_yellowA.glb', recolor: { grass: '#4da647', colorYellow: '#ff75aa' } },
+    { url: '/models/nature/flower_purpleA.glb', recolor: { grass: '#52ad4c', colorPurple: '#fff4f9' } },
+    { url: '/models/nature/flower_redA.glb', recolor: { grass: '#4da647', colorRed: '#ff6ba1' } },
+    { url: '/models/nature/flower_yellowA.glb', recolor: { grass: '#52ad4c', colorYellow: '#ffe47a' } },
+  ];
+  const pinkBushRecolor: Record<string, string> = {
+    leafsGreen: '#469c41',
+    leafsDark: '#357b34',
+    grass: '#4da647',
+  };
+
+  // Bangun dua lengkungan bedengan melingkar (terbuka di Barat untuk jalur masuk & Selatan untuk bangku)
+  const flowerArcs: { startDeg: number; endDeg: number; segs: number }[] = [
+    { startDeg: -158, endDeg: 68, segs: 22 }, // Busur utama: Barat-Laut -> Utara -> Timur -> Tenggara (226 derajat!)
+    { startDeg: 112, endDeg: 158, segs: 5 },  // Busur Barat-Daya melengkapi lingkaran (46 derajat)
+  ];
+
+  let flowerIdx = 0;
+  for (const arc of flowerArcs) {
+    const spanRad = THREE.MathUtils.degToRad(arc.endDeg - arc.startDeg);
+    const startRad = THREE.MathUtils.degToRad(arc.startDeg);
+    const stepRad = spanRad / arc.segs;
+
+    for (let i = 0; i < arc.segs; i++) {
+      const aMid = startRad + (i + 0.5) * stepRad;
+      const cosA = Math.cos(aMid);
+      const sinA = Math.sin(aMid);
+      // Tangensial segmen menghadap keliling lingkaran
+      const rotY = -aMid;
+
+      const soilLen = 4.25 * stepRad + 0.14;
+      const soilMesh = addBox(1.56, 0.18, soilLen, gardenSoilMat, FX + cosA * 4.25, FY + 0.09, FZ + sinA * 4.25, false, true, flowerGardenGroup);
+      soilMesh.rotation.y = rotY;
+
+      // Lis batu krem rendah di sisi dalam & luar bedengan
+      const innerLen = 3.42 * stepRad + 0.12;
+      const innerCurb = addBox(0.22, 0.24, innerLen, gardenStoneMat, FX + cosA * 3.42, FY + 0.12, FZ + sinA * 3.42, true, true, flowerGardenGroup);
+      innerCurb.rotation.y = rotY;
+
+      const outerLen = 5.08 * stepRad + 0.14;
+      const outerCurb = addBox(0.24, 0.26, outerLen, gardenStoneMat, FX + cosA * 5.08, FY + 0.13, FZ + sinA * 5.08, true, true, flowerGardenGroup);
+      outerCurb.rotation.y = rotY;
+
+      // Bingkai semak pangkas rendah rapi di sisi terluar bedengan
+      const hedgeLen = 5.26 * stepRad + 0.14;
+      const hedgeMesh = addBox(0.32, 0.44, hedgeLen, gardenHedgeMat, FX + cosA * 5.26, FY + 0.22, FZ + sinA * 5.26, true, true, flowerGardenGroup);
+      hedgeMesh.rotation.y = rotY;
+
+      // Lapisan 1 (Tepi dalam, bunga pink cerah rendah)
+      const innerSpec = pinkFlowerSpecs[flowerIdx % pinkFlowerSpecs.length];
+      placeModel(
+        flowerGardenGroup,
+        innerSpec.url,
+        {
+          x: FX + cosA * 3.74,
+          y: FY + 0.17,
+          z: FZ + sinA * 3.74,
+          rotY: aMid + flowerIdx * 0.7,
+          targetHeight: 0.46 + (flowerIdx % 3) * 0.05,
+          recolor: innerSpec.recolor,
+          castShadow: false,
+        },
+        isDisposed,
+      );
+
+      // Lapisan 2 (Tengah, deretan bunga sakura & mawar pink rimbun)
+      const midSpec = pinkFlowerSpecs[(flowerIdx + 2) % pinkFlowerSpecs.length];
+      placeModel(
+        flowerGardenGroup,
+        midSpec.url,
+        {
+          x: FX + cosA * 4.24,
+          y: FY + 0.17,
+          z: FZ + sinA * 4.24,
+          rotY: -aMid + flowerIdx * 1.1,
+          targetHeight: 0.62 + (flowerIdx % 2) * 0.1,
+          recolor: midSpec.recolor,
+          castShadow: false,
+        },
+        isDisposed,
+      );
+
+      // Lapisan 3 (Tepi luar, semak mawar pink 3D bergantian dengan bunga pink tinggi)
+      const ox = FX + cosA * 4.74;
+      const oz = FZ + sinA * 4.74;
+      if (i % 2 === 0) {
+        placeModel(
+          flowerGardenGroup,
+          '/models/nature/plant_bushSmall.glb',
+          {
+            x: ox,
+            y: FY + 0.16,
+            z: oz,
+            rotY: aMid * 1.3,
+            targetHeight: 0.64,
+            recolor: pinkBushRecolor,
+            castShadow: false,
+          },
+          isDisposed,
+        );
+        // Kuntum mawar pink cerah bertengger di puncak semak
+        for (let r = 0; r < 3; r++) {
+          const ra = aMid + r * 2.1;
+          const rose = new THREE.Mesh(pinkBloomGeo, pinkRoseMats[(flowerIdx + r) % pinkRoseMats.length]);
+          rose.position.set(ox + Math.cos(ra) * 0.18, FY + 0.62 + (r % 2) * 0.08, oz + Math.sin(ra) * 0.18);
+          flowerGardenGroup.add(rose);
+        }
+      } else {
+        const outerSpec = pinkFlowerSpecs[(flowerIdx + 4) % pinkFlowerSpecs.length];
+        placeModel(
+          flowerGardenGroup,
+          outerSpec.url,
+          {
+            x: ox,
+            y: FY + 0.17,
+            z: oz,
+            rotY: aMid + 0.5,
+            targetHeight: 0.72 + (flowerIdx % 3) * 0.06,
+            recolor: outerSpec.recolor,
+            castShadow: false,
+          },
+          isDisposed,
+        );
+      }
+
+      // Collider melingkar rapi mengikuti bedengan (beri ruang lega di ujung bukaan pintu masuk)
+      if (i >= 1 && i <= arc.segs - 2 && i % 2 === 1) {
+        colliders.push(boxAt(FX + cosA * 4.35, FZ + sinA * 4.35, 1.38, 1.38));
+      }
+      flowerIdx += 1;
+    }
   }
+
+  // Bangku kayu santai di sisi selatan menghadap kolam air mancur & taman bunga pink
+  placeModel(scene, '/models/town/stall-bench.glb', { x: FX, y: FY, z: -5.65, rotY: Math.PI / 2, targetHeight: 0.68 }, isDisposed);
+  colliders.push(boxAt(FX, -5.65, 1.8, 0.72));
+
+  // 3 titik interaksi taman bunga pink di sepanjang keliling plaza (Utara, Timur, & Barat-Daya)
+  const flowerInteractSpots: [number, number, number, number][] = [
+    [FX, FZ - 3.65, 5.2, 2.6],
+    [FX + 3.65, FZ, 2.6, 5.2],
+    [FX - 2.55, FZ + 2.55, 3.2, 3.2],
+  ];
+  for (const [ix, iz, hw, hd] of flowerInteractSpots) {
+    const fHit = addBox(hw, 1.3, hd, invisibleWalkMat, ix, FY + 0.65, iz, false, false);
+    interactables.push({
+      id: 'flowergarden',
+      pos: new THREE.Vector3(ix, FY, iz),
+      radius: 2.45,
+      markerHeight: 1.85,
+      hit: [fHit],
+    });
+  }
+
+  // 5 kupu-kupu pastel cerah terbang melingkar santai di atas taman bunga pink saat Siang & Senja
+  const butterflies: GardenButterfly[] = [];
+  const wingGeoL = track(new THREE.PlaneGeometry(0.18, 0.14));
+  wingGeoL.rotateX(-Math.PI / 2);
+  wingGeoL.translate(-0.09, 0, 0);
+  const wingGeoR = track(new THREE.PlaneGeometry(0.18, 0.14));
+  wingGeoR.rotateX(-Math.PI / 2);
+  wingGeoR.translate(0.09, 0, 0);
+  const bfColors = ['#ff85bc', '#ffc2df', '#fff7fb', '#ff6fa3', '#ffe885'];
+  for (let i = 0; i < 5; i++) {
+    const bGroup = new THREE.Group();
+    const wMat = track(
+      new THREE.MeshBasicMaterial({ color: bfColors[i], side: THREE.DoubleSide, transparent: true, opacity: 0.95 }),
+    );
+    const wingL = new THREE.Mesh(wingGeoL, wMat);
+    const wingR = new THREE.Mesh(wingGeoR, wMat);
+    bGroup.add(wingL, wingR);
+    scene.add(bGroup);
+    butterflies.push({
+      group: bGroup,
+      wingL,
+      wingR,
+      angle: (i * Math.PI * 2) / 5,
+      speed: (i % 2 === 0 ? 1 : -1) * (0.28 + (i % 3) * 0.08),
+      radius: 3.7 + (i % 3) * 0.45,
+      baseY: FY + 1.05 + (i % 3) * 0.22,
+      phase: i * 1.4,
+    });
+  }
+
+  // Sistem kelopak bunga pink melayang 3D saat Deca berinteraksi ([E] Hirup Wangi Bunga)
+  const petalGeo = track(new THREE.PlaneGeometry(0.18, 0.12));
+  const petalColors = ['#ff6ba3', '#ff96c2', '#ffc2de', '#fff5fa'];
+  const floatingPetals: FloatingPetal[] = [];
+  let lastFlowerPetalSeq = getFlowerPetalSeq();
+
+  const spawnPinkPetalBurst = (origin: THREE.Vector3) => {
+    for (let i = 0; i < 34; i++) {
+      const ang = (i / 34) * Math.PI * 2 + Math.random() * 0.4;
+      const rad = 0.6 + Math.random() * 3.8;
+      const px = i < 16 ? origin.x + Math.cos(ang) * (0.5 + Math.random() * 1.6) : FX + Math.cos(ang) * rad;
+      const pz = i < 16 ? origin.z + Math.sin(ang) * (0.5 + Math.random() * 1.6) : FZ + Math.sin(ang) * rad;
+      const py = FY + 0.55 + Math.random() * 0.6;
+      const pMat = new THREE.MeshBasicMaterial({
+        color: petalColors[i % petalColors.length],
+        side: THREE.DoubleSide,
+        transparent: true,
+        opacity: 0.95,
+      });
+      const mesh = new THREE.Mesh(petalGeo, pMat);
+      mesh.position.set(px, py, pz);
+      mesh.rotation.set(Math.random() * 3, Math.random() * 3, Math.random() * 3);
+      scene.add(mesh);
+      floatingPetals.push({
+        mesh,
+        vx: (Math.random() - 0.5) * 1.15,
+        vy: 0.85 + Math.random() * 1.15,
+        vz: (Math.random() - 0.5) * 1.15,
+        spinX: (Math.random() - 0.5) * 5.2,
+        spinY: (Math.random() - 0.5) * 4.5,
+        spinZ: (Math.random() - 0.5) * 4.8,
+        age: 0,
+        duration: 2.2 + Math.random() * 0.9,
+      });
+    }
+  };
 
   // Kincir Angin Berputar & Kebun Barat Pondok (Teras Atas)
   const windmillTower = new THREE.Group();
@@ -1170,7 +1450,7 @@ export function buildGardenWorld(
     [-2.4, -5.2, 1.2], [2.4, -5.2, 1.2], [-2.4, -7.8, 1.2], [2.4, -7.8, 1.2],
     [-3.1, -11.4, 1.2], [3.1, -11.4, 1.2],
     [-7.1, -14.8, 1.2], [7.1, -14.8, 1.2],
-    [7.2, -7.2, 1.2], [13.8, -8.8, 1.2], [-8.4, -11.8, 1.2], [-14.2, -11.2, 1.2],
+    [-8.4, -11.8, 1.2], [-14.2, -11.2, 1.2],
   ];
   flowerSpots.forEach(([fx, fz, fy], idx) => {
     placeModel(
@@ -1199,7 +1479,7 @@ export function buildGardenWorld(
   });
   for (const [gx, gz, gy] of [
     [-5.5, 19.2, 0], [5.5, 19.0, 0], [15.0, 19.6, 0], [-15.2, 19.6, 0],
-    [-5.4, 7.2, 0], [5.6, 7.0, 0], [-6.2, -6.2, 1.2], [6.4, -6.0, 1.2], [14.5, -12.0, 1.2], [-13.5, -6.2, 1.2],
+    [-5.4, 7.2, 0], [5.6, 7.0, 0], [-6.2, -6.2, 1.2], [6.4, -6.0, 1.2], [16.6, -12.4, 1.2], [-13.5, -6.2, 1.2],
   ]) {
     placeModel(scene, '/models/nature/grass_leafs.glb', { x: gx, y: gy, z: gz, scale: 2.3, recolor: NATURE_RECOLOR, castShadow: false }, isDisposed);
   }
@@ -1225,7 +1505,7 @@ export function buildGardenWorld(
     [2.7, -0.5, 0],
     [-2.7, -6.4, 1.2],
     [2.7, -6.4, 1.2],
-    [6.6, -11.4, 1.2],
+    [5.7, -12.2, 1.2],
     [-7.2, -11.4, 1.2],
   ];
   const bulbGeo = track(new THREE.SphereGeometry(0.19, 10, 10));
@@ -1242,6 +1522,21 @@ export function buildGardenWorld(
       lampLights.push(pl);
     }
   });
+
+  // 4 lampu taman pendek di tepi gerbang taman bunga pink + cahaya hangat malam
+  const gardenLampAngles = [158, 202, 68, 112];
+  for (const deg of gardenLampAngles) {
+    const rad = THREE.MathUtils.degToRad(deg);
+    const glx = FX + Math.cos(rad) * 3.68;
+    const glz = FZ + Math.sin(rad) * 3.68;
+    addBox(0.24, 0.24, 0.24, gardenStoneMat, glx, FY + 0.12, glz, true, true);
+    addMesh(new THREE.CylinderGeometry(0.06, 0.08, 0.72, 8), trimWood, glx, FY + 0.58, glz, true, true);
+    addMesh(new THREE.SphereGeometry(0.145, 10, 10), lanternBulbMat, glx, FY + 1.02, glz, false, false);
+  }
+  const flowerGardenLight = new THREE.PointLight('#ffe0b8', 0.45, 14.5, 2);
+  flowerGardenLight.position.set(FX, FY + 3.2, FZ);
+  scene.add(flowerGardenLight);
+  lampLights.push(flowerGardenLight);
 
   // Kunang-kunang emas melayang di atas sungai, bunga, air mancur, dan taman saat Senja & Malam
   const fireflyCount = 48;
@@ -1393,7 +1688,7 @@ export function buildGardenWorld(
     { x: 15.8, z: 13.0, r: 2.4 },
     { x: -9.5, z: 19.4, r: 2.6 },
     { x: -8.6, z: -6.4, r: 2.6 },
-    { x: 14.0, z: -13.2, r: 2.6 },
+    { x: 16.8, z: -15.4, r: 2.0 },
   ];
   const chickens: Chicken[] = chickenHomes.map((home, idx) => {
     const cSpr = makeSprite(chickCanvas, 2, 2, 0.88, 0.88);
@@ -1460,6 +1755,11 @@ export function buildGardenWorld(
     const dHouse = Math.hypot(x, z + 13.0);
     if (dHouse < 7.2) {
       glow = Math.max(glow, (1 - dHouse / 7.2) * 0.62);
+    }
+    // Pendar hangat taman bunga pink & air mancur saat senja/malam
+    const dFlowerGarden = Math.hypot(x - FX, z - FZ);
+    if (dFlowerGarden < 6.4) {
+      glow = Math.max(glow, (1 - dFlowerGarden / 6.4) * 0.72);
     }
     // Pendar hangat dari 12 lentera jalan
     for (let i = 0; i < lampCoords.length; i++) {
@@ -1553,6 +1853,50 @@ export function buildGardenWorld(
       rippleMat.opacity = (1 - prog) * 0.85;
     } else {
       rippleMat.opacity = 0;
+    }
+
+    // Kupu-kupu pastel terbang melingkar santai di atas taman bunga pink (Siang & Senja)
+    const showButterflies = tod !== 'night';
+    for (const bf of butterflies) {
+      bf.group.visible = showButterflies;
+      if (!showButterflies) continue;
+      if (dt > 0) bf.angle += bf.speed * dt;
+      const r = bf.radius + Math.sin(t * 1.1 + bf.phase) * 0.35;
+      const bx = FX + Math.cos(bf.angle) * r;
+      const bz = FZ + Math.sin(bf.angle) * r;
+      const by = bf.baseY + Math.sin(t * 2.4 + bf.phase) * 0.24;
+      bf.group.position.set(bx, by, bz);
+      bf.group.rotation.y = -bf.angle + (bf.speed > 0 ? 0 : Math.PI);
+      const flap = Math.sin(t * 15 + bf.phase) * 0.68;
+      bf.wingL.rotation.z = flap;
+      bf.wingR.rotation.z = -flap;
+    }
+
+    // Kelopak sakura pink melayang 3D saat Deca menghirup wangi taman bunga
+    const pSeq = getFlowerPetalSeq();
+    if (pSeq !== lastFlowerPetalSeq) {
+      lastFlowerPetalSeq = pSeq;
+      spawnPinkPetalBurst(player);
+    }
+    const petalDt = Math.max(dt, 0.016);
+    for (let i = floatingPetals.length - 1; i >= 0; i--) {
+      const pt = floatingPetals[i];
+      pt.age += petalDt;
+      if (pt.age >= pt.duration) {
+        scene.remove(pt.mesh);
+        (pt.mesh.material as THREE.Material).dispose();
+        floatingPetals.splice(i, 1);
+        continue;
+      }
+      const p = pt.age / pt.duration;
+      pt.mesh.position.x += (pt.vx + Math.sin(t * 2.8 + i) * 0.45) * petalDt;
+      pt.mesh.position.y += pt.vy * (1 - p * 0.55) * petalDt;
+      pt.mesh.position.z += (pt.vz + Math.cos(t * 2.3 + i) * 0.45) * petalDt;
+      pt.mesh.rotation.x += pt.spinX * petalDt;
+      pt.mesh.rotation.y += pt.spinY * petalDt;
+      pt.mesh.rotation.z += pt.spinZ * petalDt;
+      const mat = pt.mesh.material as THREE.MeshBasicMaterial;
+      mat.opacity = p < 0.15 ? p / 0.15 : Math.max(0, 1 - (p - 0.15) / 0.85);
     }
 
     // Kembang api ulang tahun 3D
@@ -1751,6 +2095,10 @@ export function buildGardenWorld(
     dispose: () => {
       disposed = true;
       chickenEmotes.dispose();
+      floatingPetals.forEach((p) => {
+        scene.remove(p.mesh);
+        (p.mesh.material as THREE.Material).dispose();
+      });
       fwRockets.forEach((r) => {
         scene.remove(r.mesh);
         (r.mesh.material as THREE.Material).dispose();
