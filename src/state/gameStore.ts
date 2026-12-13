@@ -54,6 +54,8 @@ export type InteractId =
   | 'fireworks'
   | 'chicken'
   | 'cat'
+  | 'cat_asep'
+  | 'cat_ucup'
   | 'fountain'
   | 'flowergarden'
   | 'swing'
@@ -69,6 +71,7 @@ export type InteractId =
   | 'fireplace'
   | 'bookshelf'
   | 'teaset'
+  | 'sofa'
   | 'bedroom_door'
   | 'bed'
   | 'vanity'
@@ -77,7 +80,7 @@ export type InteractId =
   | 'kitchen_cake'
   | 'polaroid_wall';
 
-export type Portrait = 'partner' | 'vendor' | 'player' | 'cat' | 'child';
+export type Portrait = 'partner' | 'vendor' | 'player' | 'cat' | 'child' | 'asep' | 'ucup';
 
 export interface Dialogue {
   speaker: string;
@@ -135,6 +138,8 @@ interface GameState extends Progress {
   ridingSwing: boolean;
   /** Aktif saat Deca sedang duduk santai di tikar piknik sisi barat rumah. */
   sittingPicnic: boolean;
+  /** Aktif saat Deca sedang duduk santai di sofa ruang tamu. */
+  sittingSofa: boolean;
   modal: ModalId | null;
   dialogue: Dialogue | null;
   toast: { id: number; text: string } | null;
@@ -152,6 +157,8 @@ interface GameState extends Progress {
   swingSeq: number;
   /** Naik setiap kali Deca duduk di tikar piknik sisi barat rumah. */
   picnicSeq: number;
+  /** Naik setiap kali Deca duduk di sofa ruang tamu. */
+  sofaSeq: number;
   /** Naik setiap kali lentera langit emas dilepaskan ke langit taman. */
   lanternSeq: number;
   /** Naik setiap kali desain kue ulang tahun diperbarui. */
@@ -164,6 +171,10 @@ interface GameState extends Progress {
   chickenPetSeq: number;
   /** Naik setiap kali Deca mengelus kucing di ruang tamu (kucing mengeong, lompat, keluar hati). */
   catPetSeq: number;
+  /** Naik setiap kali Deca mengelus kucing hitam Asep di taman. */
+  asepPetSeq: number;
+  /** Naik setiap kali Deca mengelus kucing mujaer Ucup di taman. */
+  ucupPetSeq: number;
   /** Event emote cepat yang dipicu Deca (dan dibalas Nanda). */
   emoteEvent: { seq: number; id: EmoteId } | null;
   /** Naik saat Deca menekan tombol Hadap Kamera agar semua karakter berbaris & menghadap depan. */
@@ -190,6 +201,7 @@ interface GameState extends Progress {
   setBedroomDoorOpen: (open: boolean) => void;
   setRidingSwing: (on: boolean) => void;
   setSittingPicnic: (on: boolean) => void;
+  setSittingSofa: (on: boolean) => void;
   setPlayerOutfit: (outfit: WorldOutfit) => void;
   setWearCrown: (on: boolean) => void;
   setCakeDesign: (design: CakeDesign) => void;
@@ -244,8 +256,11 @@ let fountainLineIdx = 0;
 let flowerLineIdx = 0;
 let swingLineIdx = 0;
 let picnicLineIdx = 0;
+let sofaLineIdx = 0;
 let chickenLineIdx = 0;
 let catLineIdx = 0;
+let asepLineIdx = 0;
+let ucupLineIdx = 0;
 let emoteSeq = 0;
 
 export const useGame = create<GameState>()(
@@ -260,6 +275,7 @@ export const useGame = create<GameState>()(
       bedroomDoorOpen: false,
       ridingSwing: false,
       sittingPicnic: false,
+      sittingSofa: false,
       modal: 'intro',
       dialogue: null,
       toast: null,
@@ -273,12 +289,15 @@ export const useGame = create<GameState>()(
       flowerPetalSeq: 0,
       swingSeq: 0,
       picnicSeq: 0,
+      sofaSeq: 0,
       lanternSeq: 0,
       cakeSeq: 0,
       stripSeq: 0,
       fireworkSeq: 0,
       chickenPetSeq: 0,
       catPetSeq: 0,
+      asepPetSeq: 0,
+      ucupPetSeq: 0,
       emoteEvent: null,
       faceCameraSeq: 0,
 
@@ -531,12 +550,39 @@ export const useGame = create<GameState>()(
         }
       },
 
+      setSittingSofa: (on) => {
+        const s = get();
+        if (s.sittingSofa === on) return;
+        if (on) {
+          sfx.chime();
+          set((st) => ({ sittingSofa: true, sofaSeq: st.sofaSeq + 1, nearby: null }));
+          if (s.childFollowing) {
+            get().showToast(giftConfig.sofa.trioToast);
+          } else if (s.partnerFollowing) {
+            get().showToast(giftConfig.sofa.partnerToast);
+          } else {
+            const list = giftConfig.sofa.soloLines;
+            get().showToast(list[sofaLineIdx % list.length]);
+            sofaLineIdx += 1;
+          }
+          trackActivity({
+            type: 'sofa',
+            label: 'Duduk santai di sofa ruang tamu',
+            detail: s.childFollowing ? 'Bersama Nanda & Naca' : s.partnerFollowing ? 'Bersama Nanda' : undefined,
+            step: s.step,
+          });
+        } else {
+          sfx.click();
+          set({ sittingSofa: false });
+        }
+      },
+
       setPlayerOutfit: (outfit) => {
         sfx.outfitSwap();
         set({ playerOutfit: outfit });
         const name = outfit === 'ivory' ? 'Serba Putih Gading' : outfit === 'pink' ? 'Sakura Pink' : 'Sage & Krem';
-        get().showToast(`Outfit diganti ke ${name}!`);
-        trackActivity({ type: 'wardrobe', label: `Mengganti baju menjadi ${name}`, step: get().step });
+        get().showToast(`Baju couple sekeluarga diganti ke ${name}!`);
+        trackActivity({ type: 'wardrobe', label: `Mengganti baju couple menjadi ${name}`, step: get().step });
       },
 
       setWearCrown: (on) => {
@@ -606,6 +652,10 @@ export const useGame = create<GameState>()(
             return 'Elus Ayam';
           case 'cat':
             return `Elus ${giftConfig.cat.name}`;
+          case 'cat_asep':
+            return `Elus ${giftConfig.outdoorCats.asep.name}`;
+          case 'cat_ucup':
+            return `Elus ${giftConfig.outdoorCats.ucup.name}`;
           case 'fountain':
             return 'Lempar Koin Harapan';
           case 'flowergarden':
@@ -636,6 +686,8 @@ export const useGame = create<GameState>()(
             return 'Lihat Rak Buku';
           case 'teaset':
             return 'Lihat Teh';
+          case 'sofa':
+            return s.sittingSofa ? 'Bangun dari Sofa' : 'Duduk di Sofa';
           case 'bedroom_door':
             return s.bedroomDoorOpen ? 'Tutup Pintu Kamar' : 'Buka Pintu Kamar';
           case 'bed':
@@ -737,6 +789,44 @@ export const useGame = create<GameState>()(
             catLineIdx += 1;
             s.setDialogue({ speaker: cfg.cat.name, portrait: 'cat', lines });
             trackActivity({ type: 'mochi', label: `Mengelus kucing ${cfg.cat.name} di ruang tamu`, step: s.step });
+            return;
+          }
+          case 'cat_asep': {
+            sfx.meow();
+            set((st) => ({ asepPetSeq: st.asepPetSeq + 1 }));
+            const catCfg = cfg.outdoorCats.asep;
+            const pool = s.weather === 'rain' ? catCfg.shelterLines : catCfg.petLines;
+            const lines = [...pool[asepLineIdx % pool.length]];
+            if (s.partnerFollowing && asepLineIdx % 2 === 1) {
+              lines.push(catCfg.partnerLines[Math.floor(asepLineIdx / 2) % catCfg.partnerLines.length]);
+            }
+            asepLineIdx += 1;
+            s.setDialogue({ speaker: catCfg.name, portrait: 'asep', lines });
+            trackActivity({
+              type: 'cat_asep',
+              label: `Mengelus kucing hitam ${catCfg.name} di taman`,
+              detail: s.weather === 'rain' ? 'Sedang berteduh di teras rumah' : undefined,
+              step: s.step,
+            });
+            return;
+          }
+          case 'cat_ucup': {
+            sfx.meow();
+            set((st) => ({ ucupPetSeq: st.ucupPetSeq + 1 }));
+            const catCfg = cfg.outdoorCats.ucup;
+            const pool = s.weather === 'rain' ? catCfg.shelterLines : catCfg.petLines;
+            const lines = [...pool[ucupLineIdx % pool.length]];
+            if (s.partnerFollowing && ucupLineIdx % 2 === 1) {
+              lines.push(catCfg.partnerLines[Math.floor(ucupLineIdx / 2) % catCfg.partnerLines.length]);
+            }
+            ucupLineIdx += 1;
+            s.setDialogue({ speaker: catCfg.name, portrait: 'ucup', lines });
+            trackActivity({
+              type: 'cat_ucup',
+              label: `Mengelus kucing mujaer ${catCfg.name} di taman`,
+              detail: s.weather === 'rain' ? 'Sedang berteduh di bawah kanopi Arcade' : undefined,
+              step: s.step,
+            });
             return;
           }
           case 'fountain': {
@@ -911,6 +1001,9 @@ export const useGame = create<GameState>()(
           case 'teaset':
             s.showToast(cfg.flavor.teaSet);
             return;
+          case 'sofa':
+            s.setSittingSofa(!s.sittingSofa);
+            return;
           case 'bedroom_door':
             s.setBedroomDoorOpen(!s.bedroomDoorOpen);
             return;
@@ -1057,6 +1150,7 @@ export const useGame = create<GameState>()(
           bedroomDoorOpen: false,
           ridingSwing: false,
           sittingPicnic: false,
+          sittingSofa: false,
           laptopTab: 'letter',
           resetToken: s.resetToken + 1,
         }));

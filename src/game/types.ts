@@ -62,6 +62,11 @@ export interface World {
     seats: { x: number; y: number; z: number }[];
     dismountPos: { x: number; z: number };
   };
+  /** Opsional: titik duduk & titik bangun sofa ruang tamu. */
+  sofaRig?: {
+    seats: { x: number; y: number; z: number }[];
+    dismountPos: { x: number; z: number };
+  };
   update: (dt: number, t: number, player: THREE.Vector3) => void;
   dispose: () => void;
 }

@@ -91,6 +91,7 @@ export class GameEngine {
   private lastFlowerEmoteSeq = 0;
   private lastSwingSeq = 0;
   private lastPicnicSeq = 0;
+  private lastSofaSeq = 0;
   private lastLanternSeq = 0;
   private lastChickenEmoteSeq = 0;
   private lastCatEmoteSeq = 0;
@@ -101,6 +102,7 @@ export class GameEngine {
   private activeTransition: ActiveDoorTransition | null = null;
   private wasRidingSwing = false;
   private wasSittingPicnic = false;
+  private wasSittingSofa = false;
   private lastRainActive = false;
   private swingSeatPos = new THREE.Vector3();
 
@@ -161,6 +163,8 @@ export class GameEngine {
         () => useGame.getState().lanternSeq,
         () => useGame.getState().fireworkSeq,
         () => useGame.getState().chickenPetSeq,
+        () => useGame.getState().asepPetSeq,
+        () => useGame.getState().ucupPetSeq,
       ),
       interior: buildInteriorWorld(
         this.tex,
@@ -175,6 +179,8 @@ export class GameEngine {
         () => useGame.getState().cakeSeq,
         () => useGame.getState().savedStrips,
         () => useGame.getState().stripSeq,
+        () => useGame.getState().sittingSofa,
+        () => useGame.getState().playerOutfit,
       ),
     };
 
@@ -208,14 +214,14 @@ export class GameEngine {
     this.companionUmbrella = this.buildPastelUmbrella('#8cb396', '#f7f2e8', 1.02);
     this.childUmbrella = this.buildPastelUmbrella('#ffc2e6', '#fff7fb', 0.78);
 
-    // Sprite Companion Nanda (aktif saat Deca mengajak Nanda ke Photobooth)
+    // Sprite Companion Nanda (ikut ganti baju couple-an sama Deca!)
     const compSheet = createCharacterSheet(giftConfig.characters.partner);
     this.companionTex = smoothTexture(compSheet, false);
     this.companionTex.repeat.set(1 / 4, 1 / 4);
     this.companionTex.offset.set(0, 1 - 1 / 4);
-    loadSpriteTextureInto(this.companionTex, giftConfig.characters.partnerSpriteSheet, () => this.disposed);
+    loadSpriteTextureInto(this.companionTex, this.partnerSheetUrl(initOutfit), () => this.disposed);
     this.companionSitTex = smoothTexture(sitFallback, false);
-    loadSpriteTextureInto(this.companionSitTex, '/sprites/poses/nanda-sit.png', () => this.disposed);
+    loadSpriteTextureInto(this.companionSitTex, this.partnerSitUrl(initOutfit), () => this.disposed);
     const cMat = new THREE.SpriteMaterial({ map: this.companionTex, transparent: true, alphaTest: 0.08 });
     this.companionSprite = new THREE.Sprite(cMat);
     this.companionSprite.scale.set(1.56, 2.34, 1);
@@ -229,14 +235,14 @@ export class GameEngine {
       active: () => this.companionMounted,
     };
 
-    // Sprite Companion Naca (6 tahun berhijab, lebih mungil dari Deca & Nanda)
+    // Sprite Companion Naca (6 tahun berhijab, ikut ganti baju couple-an sama Deca & Nanda!)
     const childSheet = createCharacterSheet(giftConfig.characters.player);
     this.childTex = smoothTexture(childSheet, false);
     this.childTex.repeat.set(1 / 4, 1 / 4);
     this.childTex.offset.set(0, 1 - 1 / 4);
-    loadSpriteTextureInto(this.childTex, giftConfig.characters.childSpriteSheet, () => this.disposed);
+    loadSpriteTextureInto(this.childTex, this.childSheetUrl(initOutfit), () => this.disposed);
     this.childSitTex = smoothTexture(sitFallback, false);
-    loadSpriteTextureInto(this.childSitTex, '/sprites/poses/naca-sit.png', () => this.disposed);
+    loadSpriteTextureInto(this.childSitTex, this.childSitUrl(initOutfit), () => this.disposed);
     const chMat = new THREE.SpriteMaterial({ map: this.childTex, transparent: true, alphaTest: 0.08 });
     this.childSprite = new THREE.Sprite(chMat);
     this.childSprite.scale.set(1.12, 1.68, 1);
@@ -277,6 +283,30 @@ export class GameEngine {
     if (o === 'ivory') return '/sprites/poses/deca-ivory-sit.png';
     if (o === 'pink') return '/sprites/poses/deca-pink-sit.png';
     return '/sprites/poses/deca-sit.png';
+  }
+
+  private partnerSheetUrl(o: WorldOutfit): string {
+    if (o === 'ivory') return '/sprites/nanda-ivory-sheet.png';
+    if (o === 'pink') return '/sprites/nanda-pink-sheet.png';
+    return giftConfig.characters.partnerSpriteSheet;
+  }
+
+  private partnerSitUrl(o: WorldOutfit): string {
+    if (o === 'ivory') return '/sprites/poses/nanda-ivory-sit.png';
+    if (o === 'pink') return '/sprites/poses/nanda-pink-sit.png';
+    return '/sprites/poses/nanda-sit.png';
+  }
+
+  private childSheetUrl(o: WorldOutfit): string {
+    if (o === 'ivory') return '/sprites/naca-ivory-sheet.png';
+    if (o === 'pink') return '/sprites/naca-pink-sheet.png';
+    return giftConfig.characters.childSpriteSheet;
+  }
+
+  private childSitUrl(o: WorldOutfit): string {
+    if (o === 'ivory') return '/sprites/poses/naca-ivory-sit.png';
+    if (o === 'pink') return '/sprites/poses/naca-pink-sit.png';
+    return '/sprites/poses/naca-sit.png';
   }
 
   private trackAcc<T extends { dispose: () => void }>(item: T): T {
@@ -365,10 +395,11 @@ export class GameEngine {
     }
     this.wasRidingSwing = false;
     this.wasSittingPicnic = false;
+    this.wasSittingSofa = false;
     this.setSittingMode(false);
     const stNow = useGame.getState();
-    if (stNow.ridingSwing || stNow.sittingPicnic) {
-      useGame.setState({ ridingSwing: false, sittingPicnic: false });
+    if (stNow.ridingSwing || stNow.sittingPicnic || stNow.sittingSofa) {
+      useGame.setState({ ridingSwing: false, sittingPicnic: false, sittingSofa: false });
     }
     // Lepas dari scene lama
     this.emotes.clearScene(this.worlds[this.activeScene].scene);
@@ -448,6 +479,7 @@ export class GameEngine {
       const s = useGame.getState();
       if (s.ridingSwing) s.setRidingSwing(false);
       if (s.sittingPicnic) s.setSittingPicnic(false);
+      if (s.sittingSofa) s.setSittingSofa(false);
       this.walkTarget = null;
       this.pendingInteract = null;
       this.faceCameraLock = false;
@@ -462,6 +494,10 @@ export class GameEngine {
     }
     if (s.sittingPicnic) {
       s.setSittingPicnic(false);
+      return;
+    }
+    if (s.sittingSofa) {
+      s.setSittingSofa(false);
       return;
     }
     if (this.nearestId) {
@@ -510,6 +546,7 @@ export class GameEngine {
       const s = useGame.getState();
       if (s.ridingSwing) s.setRidingSwing(false);
       if (s.sittingPicnic) s.setSittingPicnic(false);
+      if (s.sittingSofa) s.setSittingSofa(false);
       this.keys.add(code);
       this.walkTarget = null;
       this.pendingInteract = null;
@@ -527,6 +564,11 @@ export class GameEngine {
       if (s.sittingPicnic) {
         e.preventDefault();
         s.setSittingPicnic(false);
+        return;
+      }
+      if (s.sittingSofa) {
+        e.preventDefault();
+        s.setSittingSofa(false);
         return;
       }
       if (this.nearestId) {
@@ -601,7 +643,13 @@ export class GameEngine {
       const found = hitList.find((h) => h.obj === hitObj || this.isDescendant(hitObj, h.obj));
       if (found) {
         const dist = Math.hypot(this.playerPos.x - found.item.pos.x, this.playerPos.z - found.item.pos.z);
-        if (found.item.id === 'cat' || found.item.id === 'polaroid_wall' || dist <= found.item.radius + 1.0) {
+        if (
+          found.item.id === 'cat' ||
+          found.item.id === 'cat_asep' ||
+          found.item.id === 'cat_ucup' ||
+          found.item.id === 'polaroid_wall' ||
+          dist <= found.item.radius + 1.0
+        ) {
           useGame.getState().interact(found.item.id);
         } else {
           this.walkTarget = new THREE.Vector3(found.item.pos.x, 0, found.item.pos.z);
@@ -617,6 +665,7 @@ export class GameEngine {
       const s = useGame.getState();
       if (s.ridingSwing) s.setRidingSwing(false);
       if (s.sittingPicnic) s.setSittingPicnic(false);
+      if (s.sittingSofa) s.setSittingSofa(false);
       const pt = groundHits[0].point;
       this.walkTarget = new THREE.Vector3(pt.x, 0, pt.z);
       this.pendingInteract = null;
@@ -807,8 +856,11 @@ export class GameEngine {
       return;
     }
 
-    // Saat sedang duduk di ayunan atau tikar piknik, posisi & pose duduk disinkronkan oleh syncSeatedCharacters()
-    if ((state.ridingSwing || state.sittingPicnic) && this.activeScene === 'garden') {
+    // Saat sedang duduk di ayunan, tikar piknik, atau sofa ruang tamu, posisi & pose duduk disinkronkan oleh syncSeatedCharacters()
+    if (
+      ((state.ridingSwing || state.sittingPicnic) && this.activeScene === 'garden') ||
+      (state.sittingSofa && this.activeScene === 'interior')
+    ) {
       return;
     }
 
@@ -1201,15 +1253,25 @@ export class GameEngine {
     this.dismountSeatNow(dPos);
   }
 
+  private dismountSofaNow() {
+    if (!this.wasSittingSofa) return;
+    this.wasSittingSofa = false;
+    const dPos = this.world.sofaRig?.dismountPos ?? { x: this.playerPos.x + 1.2, z: this.playerPos.z };
+    this.dismountSeatNow(dPos);
+  }
+
   private syncSeatedCharacters() {
     const st = useGame.getState();
     const swRig = this.world.swingRig;
     const picRig = this.world.picnicRig;
+    const sfRig = this.world.sofaRig;
     const riding = st.ridingSwing && this.activeScene === 'garden' && !!swRig;
     const picnicking = !riding && st.sittingPicnic && this.activeScene === 'garden' && !!picRig;
+    const onSofa = st.sittingSofa && this.activeScene === 'interior' && !!sfRig;
 
     if (riding && swRig) {
       if (this.wasSittingPicnic) this.wasSittingPicnic = false;
+      if (this.wasSittingSofa) this.wasSittingSofa = false;
       if (!this.wasRidingSwing) {
         this.wasRidingSwing = true;
         this.walkTarget = null;
@@ -1285,25 +1347,68 @@ export class GameEngine {
       return;
     }
 
+    if (onSofa && sfRig) {
+      if (!this.wasSittingSofa) {
+        this.wasSittingSofa = true;
+        this.walkTarget = null;
+        this.pendingInteract = null;
+        this.faceCameraLock = false;
+        this.playerMoving = false;
+      }
+      this.setSittingMode(true);
+      const both = this.companionMounted && this.childMounted;
+      const centerSeat = sfRig.seats[0];
+      const northSeat = sfRig.seats[1];
+      const southSeat = sfRig.seats[2];
+
+      // Susun posisi duduk hangat di atas sofa teal (Naca selalu di tengah saat bertiga!)
+      const pSeat = both || this.companionMounted || this.childMounted ? northSeat : centerSeat;
+      this.playerPos.set(pSeat.x, pSeat.y, pSeat.z);
+      this.playerDir = 'down';
+      this.playerSprite.position.set(pSeat.x, pSeat.y + 0.72, pSeat.z);
+      this.playerShadow.position.set(pSeat.x + 0.45, 0.03, pSeat.z);
+
+      if (this.childMounted) {
+        const cSeat = both ? centerSeat : southSeat;
+        this.childPos.set(cSeat.x, cSeat.y, cSeat.z);
+        this.childDir = 'down';
+        this.childSprite.position.set(cSeat.x, cSeat.y + 0.54, cSeat.z);
+        this.childShadow.position.set(cSeat.x + 0.45, 0.03, cSeat.z);
+      }
+      if (this.companionMounted) {
+        this.companionPos.set(southSeat.x, southSeat.y, southSeat.z);
+        this.companionDir = 'down';
+        this.companionSprite.position.set(southSeat.x, southSeat.y + 0.72, southSeat.z);
+        this.companionShadow.position.set(southSeat.x + 0.45, 0.03, southSeat.z);
+      }
+      return;
+    }
+
     if (this.wasRidingSwing) {
       this.dismountSwingNow();
     } else if (this.wasSittingPicnic) {
       this.dismountPicnicNow();
+    } else if (this.wasSittingSofa) {
+      this.dismountSofaNow();
     }
   }
 
   private syncAccessoriesAndAudio() {
     const st = useGame.getState();
 
-    // Sinkronkan outfit baju Deca saat diganti lewat Lemari Kamar Tidur
+    // Sinkronkan baju couple sekeluarga (Deca, Nanda, & Naca!) saat diganti lewat Lemari Kamar Tidur
     if (st.playerOutfit !== this.currentOutfit) {
       this.currentOutfit = st.playerOutfit;
       loadSpriteTextureInto(this.playerTex, this.outfitSheetUrl(st.playerOutfit), () => this.disposed);
       loadSpriteTextureInto(this.playerSitTex, this.outfitSitUrl(st.playerOutfit), () => this.disposed);
+      loadSpriteTextureInto(this.companionTex, this.partnerSheetUrl(st.playerOutfit), () => this.disposed);
+      loadSpriteTextureInto(this.companionSitTex, this.partnerSitUrl(st.playerOutfit), () => this.disposed);
+      loadSpriteTextureInto(this.childTex, this.childSheetUrl(st.playerOutfit), () => this.disposed);
+      loadSpriteTextureInto(this.childSitTex, this.childSitUrl(st.playerOutfit), () => this.disposed);
     }
 
     // Mahkota ulang tahun 3D di puncak kepala Deca
-    const seated = this.wasRidingSwing || this.wasSittingPicnic;
+    const seated = this.wasRidingSwing || this.wasSittingPicnic || this.wasSittingSofa;
     this.playerCrown.visible = st.wearCrown;
     if (st.wearCrown) {
       const bob = Math.sin(this.worldTime * 3.5) * 0.025;
@@ -1353,7 +1458,10 @@ export class GameEngine {
   private updateMovement(dt: number) {
     if (this.activeTransition) return;
     const st = useGame.getState();
-    if ((st.ridingSwing || st.sittingPicnic) && this.activeScene === 'garden') {
+    if (
+      ((st.ridingSwing || st.sittingPicnic) && this.activeScene === 'garden') ||
+      (st.sittingSofa && this.activeScene === 'interior')
+    ) {
       this.playerMoving = false;
       return;
     }
@@ -1362,6 +1470,9 @@ export class GameEngine {
     }
     if (this.wasSittingPicnic) {
       this.dismountPicnicNow();
+    }
+    if (this.wasSittingSofa) {
+      this.dismountSofaNow();
     }
     if (!this.canControl()) {
       this.playerMoving = false;
@@ -1482,7 +1593,10 @@ export class GameEngine {
       const dist = Math.hypot(this.playerPos.x - item.pos.x, this.playerPos.z - item.pos.z);
       if (dist <= item.radius) {
         // Benda penting lebih diprioritaskan daripada ayam/kucing, tetapi keduanya tetap menang dari Nanda yang menempel di belakang
-        const score = item.id === 'chicken' || item.id === 'cat' ? dist + 0.75 : dist;
+        const score =
+          item.id === 'chicken' || item.id === 'cat' || item.id === 'cat_asep' || item.id === 'cat_ucup'
+            ? dist + 0.75
+            : dist;
         if (score < bestScore) {
           bestScore = score;
           best = item;
@@ -1725,6 +1839,19 @@ export class GameEngine {
         }
         if (this.childMounted) {
           this.emotes.spawn({ scene, emote: 'sparkle', getAnchor: () => this.childPos, heightOffset: 1.95, baseScale: 0.78, delay: 0.65 });
+        }
+      }
+    }
+
+    if (s.sofaSeq !== this.lastSofaSeq) {
+      this.lastSofaSeq = s.sofaSeq;
+      if (this.activeScene === 'interior') {
+        this.emotes.spawn({ scene, emote: 'heart', getAnchor: () => this.playerPos, heightOffset: 2.45, delay: 0.18 });
+        if (this.companionMounted) {
+          this.emotes.spawn({ scene, emote: 'smile', getAnchor: () => this.companionPos, heightOffset: 2.45, delay: 0.45 });
+        }
+        if (this.childMounted) {
+          this.emotes.spawn({ scene, emote: 'sparkle', getAnchor: () => this.childPos, heightOffset: 1.85, baseScale: 0.78, delay: 0.65 });
         }
       }
     }

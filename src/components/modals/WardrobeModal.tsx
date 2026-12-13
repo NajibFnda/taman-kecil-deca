@@ -6,28 +6,36 @@ const OUTFIT_OPTIONS: {
   name: string;
   desc: string;
   swatch: string;
-  previewUrl: string;
+  decaUrl: string;
+  nacaUrl: string;
+  nandaUrl: string;
 }[] = [
   {
     id: 'default',
     name: 'Sage & Krem',
-    desc: 'Outfit utama sweater sage lembut & hijab krem hangat.',
+    desc: 'Outfit utama serasi sage lembut & krem hangat untuk Deca, Naca, dan Nanda.',
     swatch: '#9cb59f',
-    previewUrl: '/sprites/poses/deca-sit.png',
+    decaUrl: '/sprites/poses/deca-sit.png',
+    nacaUrl: '/sprites/poses/naca-sit.png',
+    nandaUrl: '/sprites/poses/nanda-sit.png',
   },
   {
     id: 'ivory',
     name: 'Serba Putih Gading',
-    desc: 'Nuansa putih gading bersih yang anggun & manis.',
+    desc: 'Nuansa putih gading bersih yang anggun & couple-an sekeluarga.',
     swatch: '#f3ede2',
-    previewUrl: '/sprites/poses/deca-ivory-sit.png',
+    decaUrl: '/sprites/poses/deca-ivory-sit.png',
+    nacaUrl: '/sprites/poses/naca-ivory-sit.png',
+    nandaUrl: '/sprites/poses/nanda-ivory-sit.png',
   },
   {
     id: 'pink',
     name: 'Sakura Pink',
-    desc: 'Sweater pink pastel serasi dengan taman bunga pink!',
+    desc: 'Nuansa sakura pink pastel serasi bertiga dengan taman bunga pink!',
     swatch: '#e8a8c7',
-    previewUrl: '/sprites/poses/deca-pink-sit.png',
+    decaUrl: '/sprites/poses/deca-pink-sit.png',
+    nacaUrl: '/sprites/poses/naca-pink-sit.png',
+    nandaUrl: '/sprites/poses/nanda-pink-sit.png',
   },
 ];
 
@@ -41,49 +49,54 @@ export function WardrobeModal() {
   const active = OUTFIT_OPTIONS.find((o) => o.id === playerOutfit) ?? OUTFIT_OPTIONS[0];
 
   return (
-    <Modal title="Lemari Pakaian Deca" onClose={closeModal} width="md">
+    <Modal title="Lemari Baju Couple Sekeluarga" onClose={closeModal} width="md">
       <div className="space-y-4">
-        <div className="flex flex-col sm:flex-row items-center gap-4 rounded-[3px] border-2 border-ink bg-parchment-deep/70 p-4">
-          <div className="relative flex h-36 w-32 shrink-0 items-center justify-center rounded-[3px] border-2 border-ink bg-[#fffaf0]">
-            {wearCrown && (
-              <svg
-                width="42"
-                height="26"
-                viewBox="0 0 24 16"
-                shapeRendering="crispEdges"
-                aria-hidden="true"
-                className="pointer-events-none absolute -top-3 left-1/2 -translate-x-1/2 drop-shadow-[0_2px_0_rgba(43,33,24,0.45)]"
-              >
-                <rect x="2" y="11" width="20" height="4" fill="#2b2118" />
-                <rect x="3" y="12" width="18" height="2" fill="#f7d55e" />
-                <rect x="3" y="5" width="4" height="7" fill="#e8b04a" />
-                <rect x="10" y="2" width="4" height="10" fill="#f7d55e" />
-                <rect x="17" y="5" width="4" height="7" fill="#e8b04a" />
-                <rect x="7" y="8" width="3" height="4" fill="#e8b04a" />
-                <rect x="14" y="8" width="3" height="4" fill="#e8b04a" />
-                <rect x="11" y="6" width="2" height="2" fill="#ff7ac8" />
-                <rect x="4" y="8" width="2" height="2" fill="#fff6fa" />
-                <rect x="18" y="8" width="2" height="2" fill="#fff6fa" />
-              </svg>
-            )}
-            <img
-              src={active.previewUrl}
-              alt={active.name}
-              className="h-32 w-auto object-contain select-none"
-            />
+        <div className="flex flex-col items-center gap-3 rounded-[3px] border-2 border-ink bg-parchment-deep/70 p-4">
+          <div className="flex items-end justify-center gap-2 sm:gap-4 rounded-[3px] border-2 border-ink bg-[#fffaf0] px-4 py-3 w-full">
+            <div className="relative flex flex-col items-center">
+              {wearCrown && (
+                <svg
+                  width="36"
+                  height="22"
+                  viewBox="0 0 24 16"
+                  shapeRendering="crispEdges"
+                  aria-hidden="true"
+                  className="pointer-events-none -mb-2 drop-shadow-[0_2px_0_rgba(43,33,24,0.45)]"
+                >
+                  <rect x="2" y="11" width="20" height="4" fill="#2b2118" />
+                  <rect x="3" y="12" width="18" height="2" fill="#f7d55e" />
+                  <rect x="3" y="5" width="4" height="7" fill="#e8b04a" />
+                  <rect x="10" y="2" width="4" height="10" fill="#f7d55e" />
+                  <rect x="17" y="5" width="4" height="7" fill="#e8b04a" />
+                  <rect x="7" y="8" width="3" height="4" fill="#e8b04a" />
+                  <rect x="14" y="8" width="3" height="4" fill="#e8b04a" />
+                  <rect x="11" y="6" width="2" height="2" fill="#ff7ac8" />
+                </svg>
+              )}
+              <img src={active.decaUrl} alt="Deca" className="h-28 w-auto object-contain select-none" />
+              <span className="font-read text-[10px] font-bold text-ink-soft mt-0.5">Deca</span>
+            </div>
+            <div className="flex flex-col items-center">
+              <img src={active.nacaUrl} alt="Naca" className="h-22 w-auto object-contain select-none" />
+              <span className="font-read text-[10px] font-bold text-ink-soft mt-0.5">Naca</span>
+            </div>
+            <div className="flex flex-col items-center">
+              <img src={active.nandaUrl} alt="Nanda" className="h-28 w-auto object-contain select-none" />
+              <span className="font-read text-[10px] font-bold text-ink-soft mt-0.5">Nanda</span>
+            </div>
           </div>
-          <div className="text-center sm:text-left">
+          <div className="text-center">
             <p className="font-pixel text-[11px] text-terracotta mb-1">{active.name}</p>
             <p className="font-read text-xs sm:text-sm text-ink-soft leading-relaxed">{active.desc}</p>
-            <p className="mt-2 font-read text-[11px] text-ink-soft">
-              Pilihan bajumu langsung berubah di seluruh taman & rumah 3D!
+            <p className="mt-1 font-read text-[11px] text-ink-soft">
+              Begitu Deca ganti baju, Nanda & Naca langsung ikut ganti baju serasi di seluruh taman & rumah!
             </p>
           </div>
         </div>
 
         <div>
           <p className="font-pixel text-[10px] uppercase tracking-wider text-ink-soft mb-2">
-            Pilih Baju Jalan-Jalan
+            Pilih Baju Couple Sekeluarga
           </p>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
             {OUTFIT_OPTIONS.map((opt) => {

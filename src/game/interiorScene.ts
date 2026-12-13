@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { giftConfig } from '../config/giftConfig';
-import type { CakeDesign, SavedStrip, TimeOfDay } from '../state/gameStore';
+import type { CakeDesign, SavedStrip, TimeOfDay, WorldOutfit } from '../state/gameStore';
 import { EmoteBubbleManager } from './emoteBubbles';
 import { placeModel } from './modelLoader';
 import { createCharacterSheet, createExclaimCanvas } from './pixelSprites';
@@ -50,6 +50,8 @@ export function buildInteriorWorld(
   getCakeSeq: () => number,
   getSavedStrips: () => SavedStrip[],
   getStripSeq: () => number,
+  getSittingSofa: () => boolean,
+  getPlayerOutfit: () => WorldOutfit,
 ): World {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color('#271b16');
@@ -391,10 +393,26 @@ export function buildInteriorWorld(
   placeModel(
     scene,
     '/models/furniture/bear.glb',
-    { x: -5.76, y: 0.54, z: 2.42, rotY: Math.PI / 2 - 0.28, targetHeight: 0.68 },
+    { x: -5.84, y: 0.78, z: 2.84, rotY: Math.PI / 2 - 0.35, targetHeight: 0.56 },
     isDisposed,
   );
-  colliders.push(boxAt(-5.95, 1.55, 1.5, 3.0));
+  const sofaHit = addBox(1.55, 1.25, 3.0, invisibleHitMat, -5.95, 0.62, 1.55, false, false);
+  colliders.push({ ...boxAt(-5.95, 1.55, 1.5, 3.0), active: () => !getSittingSofa() });
+  interactables.push({
+    id: 'sofa',
+    pos: new THREE.Vector3(-4.95, 0, 1.55),
+    radius: 2.35,
+    markerHeight: 1.65,
+    hit: [sofaHit],
+  });
+  const sofaRig = {
+    seats: [
+      { x: -5.58, y: 0.42, z: 1.48 }, // Tengah (solo / Naca saat bertiga)
+      { x: -5.58, y: 0.42, z: 0.82 }, // Kiri/Utara (Deca saat berdua/bertiga)
+      { x: -5.58, y: 0.42, z: 2.14 }, // Kanan/Selatan (Nanda saat berdua/bertiga)
+    ],
+    dismountPos: { x: -4.45, z: 1.55 },
+  };
 
   // Lampu berdiri sudut selatan-barat ruang tamu
   placeModel(
@@ -1003,9 +1021,23 @@ export function buildInteriorWorld(
   // ------------------------------------------------------------------
   // 7. Avatar Nanda & Naca menunggu di Ruang Tamu (dengan jalur lapang ke pintu kamar)
   // ------------------------------------------------------------------
+  const partnerOutfitUrl = (o: WorldOutfit) =>
+    o === 'ivory'
+      ? '/sprites/nanda-ivory-sheet.png'
+      : o === 'pink'
+        ? '/sprites/nanda-pink-sheet.png'
+        : giftConfig.characters.partnerSpriteSheet;
+  const childOutfitUrl = (o: WorldOutfit) =>
+    o === 'ivory'
+      ? '/sprites/naca-ivory-sheet.png'
+      : o === 'pink'
+        ? '/sprites/naca-pink-sheet.png'
+        : giftConfig.characters.childSpriteSheet;
+
+  let currentNpcOutfit: WorldOutfit = getPlayerOutfit();
   const partnerSheet = createCharacterSheet(giftConfig.characters.partner);
   const partnerSpr = makeSprite(partnerSheet, 4, 4, 1.56, 2.34);
-  loadSpriteTextureInto(partnerSpr.tex, giftConfig.characters.partnerSpriteSheet, isDisposed);
+  loadSpriteTextureInto(partnerSpr.tex, partnerOutfitUrl(currentNpcOutfit), isDisposed);
   partnerSpr.sprite.position.set(INTERIOR_PARTNER_POS.x, 1.1, INTERIOR_PARTNER_POS.z);
   scene.add(partnerSpr.sprite);
 
@@ -1024,7 +1056,7 @@ export function buildInteriorWorld(
 
   const childFallback = createCharacterSheet(giftConfig.characters.player);
   const childSpr = makeSprite(childFallback, 4, 4, 1.12, 1.68);
-  loadSpriteTextureInto(childSpr.tex, giftConfig.characters.childSpriteSheet, isDisposed);
+  loadSpriteTextureInto(childSpr.tex, childOutfitUrl(currentNpcOutfit), isDisposed);
   childSpr.sprite.position.set(INTERIOR_CHILD_POS.x, 0.78, INTERIOR_CHILD_POS.z);
   scene.add(childSpr.sprite);
 
@@ -1163,6 +1195,13 @@ export function buildInteriorWorld(
       lastStripSeq = cStripSeq;
       refreshPolaroidWall();
     }
+    // Baju couple-an! Saat Deca ganti baju di lemari, Nanda & Naca di ruang tamu langsung ganti baju serasi!
+    const nextOutfit = getPlayerOutfit();
+    if (nextOutfit !== currentNpcOutfit) {
+      currentNpcOutfit = nextOutfit;
+      loadSpriteTextureInto(partnerSpr.tex, partnerOutfitUrl(nextOutfit), isDisposed);
+      loadSpriteTextureInto(childSpr.tex, childOutfitUrl(nextOutfit), isDisposed);
+    }
 
     // Animasi halus engsel pintu kamar tidur (berayun terbuka/tertutup 104 derajat!)
     const doorOpen = getBedroomDoorOpen();
@@ -1293,6 +1332,7 @@ export function buildInteriorWorld(
       inside: { x: 0, z: 3.25, dir: 'up' },
       inside_entry: { x: 0, z: 4.55, dir: 'up' },
     },
+    sofaRig,
     groundHeight: () => 0,
     update,
     dispose: () => {

@@ -52,6 +52,28 @@ interface Chicken {
   home: { x: number; z: number; r: number };
 }
 
+interface OutdoorCat {
+  id: 'cat_asep' | 'cat_ucup';
+  sprite: THREE.Sprite;
+  tex: THREE.CanvasTexture;
+  shadow: THREE.Mesh;
+  pos: THREE.Vector3;
+  target: THREE.Vector3;
+  baseY: number;
+  nodes: { x: number; z: number; neighbors: number[]; napSpot?: boolean }[];
+  nodeIdx: number;
+  nextIdx: number;
+  wait: number;
+  mode: 'walk' | 'sit' | 'sleep';
+  facingRight: boolean;
+  anim: number;
+  hopTimer: number;
+  shelter: { x: number; y: number; z: number; faceRight: boolean };
+  wasSheltering: boolean;
+  getPetSeq: () => number;
+  lastPetSeq: number;
+}
+
 function makeWoodSignTexture(label: string, accent = '#b5452f'): THREE.CanvasTexture {
   const c = document.createElement('canvas');
   c.width = 256;
@@ -150,6 +172,8 @@ export function buildGardenWorld(
   getLanternSeq: () => number,
   getFireworkSeq: () => number,
   getChickenPetSeq: () => number,
+  getAsepPetSeq: () => number,
+  getUcupPetSeq: () => number,
 ): World {
   const scene = new THREE.Scene();
   const bgColor = new THREE.Color('#b6dcf0');
@@ -2321,6 +2345,103 @@ export function buildGardenWorld(
   });
 
   // ------------------------------------------------------------------
+  // 9b. Dua Kucing Luar Rumah: Asep (Hitam Tuksedo) & Ucup (Kucing Mujaer)
+  //     Bebas keliling taman saat Cerah/Sakura, dan OTOMATIS lari berteduh saat Hujan!
+  // ------------------------------------------------------------------
+  const outCatFallback = document.createElement('canvas');
+  outCatFallback.width = 128;
+  outCatFallback.height = 64;
+  const outCatShadowGeo = track(new THREE.CircleGeometry(0.36, 16));
+  outCatShadowGeo.rotateX(-Math.PI / 2);
+  const outCatShadowMat = track(
+    new THREE.MeshBasicMaterial({ color: '#1b1a18', transparent: true, opacity: 0.22, depthWrite: false }),
+  );
+  const outdoorCatEmotes = new EmoteBubbleManager();
+
+  const makeOutdoorCat = (
+    id: 'cat_asep' | 'cat_ucup',
+    spriteUrl: string,
+    baseY: number,
+    nodes: { x: number; z: number; neighbors: number[]; napSpot?: boolean }[],
+    shelter: { x: number; y: number; z: number; faceRight: boolean },
+    getPetSeq: () => number,
+  ): OutdoorCat => {
+    const spr = makeSprite(outCatFallback, 4, 2, 1.06, 1.06);
+    loadSpriteTextureInto(spr.tex, spriteUrl, isDisposed);
+    const shadow = new THREE.Mesh(outCatShadowGeo, outCatShadowMat);
+    const pos = new THREE.Vector3(nodes[0].x, baseY + 0.48, nodes[0].z);
+    const target = new THREE.Vector3(nodes[1].x, baseY + 0.48, nodes[1].z);
+    spr.sprite.position.copy(pos);
+    shadow.position.set(pos.x, baseY + 0.04, pos.z);
+    scene.add(spr.sprite, shadow);
+
+    interactables.push({
+      id,
+      pos,
+      radius: 2.25,
+      markerHeight: 1.18,
+      hit: [spr.sprite],
+    });
+
+    return {
+      id,
+      sprite: spr.sprite,
+      tex: spr.tex,
+      shadow,
+      pos,
+      target,
+      baseY,
+      nodes,
+      nodeIdx: 0,
+      nextIdx: 1,
+      wait: 1.4,
+      mode: 'sit',
+      facingRight: true,
+      anim: 0,
+      hopTimer: 0,
+      shelter,
+      wasSheltering: false,
+      getPetSeq,
+      lastPetSeq: getPetSeq(),
+    };
+  };
+
+  const outdoorCats: OutdoorCat[] = [
+    // Asep (kucing hitam tuksedo): main di teras atas depan rumah, berteduh di beranda rumah saat hujan!
+    makeOutdoorCat(
+      'cat_asep',
+      giftConfig.characters.asepSpriteSheet,
+      1.2,
+      [
+        { x: 2.35, z: -10.5, neighbors: [1, 2, 3], napSpot: true },
+        { x: -2.45, z: -10.4, neighbors: [0, 4, 5], napSpot: true },
+        { x: 5.55, z: -9.35, neighbors: [0, 3], napSpot: true },
+        { x: 2.15, z: -6.45, neighbors: [0, 2, 4] },
+        { x: -2.25, z: -6.55, neighbors: [1, 3] },
+        { x: -6.65, z: -9.3, neighbors: [1], napSpot: true },
+      ],
+      { x: 1.12, y: 1.38, z: -12.78, faceRight: false },
+      getAsepPetSeq,
+    ),
+    // Ucup (kucing mujaer): main di alun-alun tengah dekat Arcade & Pasar, berteduh di bawah kanopi Arcade saat hujan!
+    makeOutdoorCat(
+      'cat_ucup',
+      giftConfig.characters.ucupSpriteSheet,
+      0,
+      [
+        { x: -6.2, z: 5.35, neighbors: [1, 2], napSpot: true },
+        { x: -11.2, z: 4.85, neighbors: [0, 5], napSpot: true },
+        { x: -2.6, z: 5.65, neighbors: [0, 3] },
+        { x: 3.1, z: 5.35, neighbors: [2, 4], napSpot: true },
+        { x: 7.6, z: 5.25, neighbors: [3], napSpot: true },
+        { x: -12.6, z: 4.2, neighbors: [1] },
+      ],
+      { x: -11.75, y: 0.12, z: 2.35, faceRight: true },
+      getUcupPetSeq,
+    ),
+  ];
+
+  // ------------------------------------------------------------------
   // 10. Tanda seru emas (!) penunjuk tujuan bab aktif
   // ------------------------------------------------------------------
   const exclaimTex = track(smoothTexture(createExclaimCanvas(), false));
@@ -2421,6 +2542,10 @@ export function buildGardenWorld(
     for (const ch of chickens) {
       spriteTintAt(ch.pos.x, ch.pos.z, tmpTint);
       (ch.sprite.material as THREE.SpriteMaterial).color.copy(tmpTint);
+    }
+    for (const cat of outdoorCats) {
+      spriteTintAt(cat.pos.x, cat.pos.z, tmpTint);
+      (cat.sprite.material as THREE.SpriteMaterial).color.copy(tmpTint);
     }
 
     // Geser area bayangan matahari/bulan mengikuti posisi pemain (snapped 0.5m) agar tetap tajam di peta luas
@@ -2775,6 +2900,118 @@ export function buildGardenWorld(
         }
       }
     }
+
+    // Perilaku Asep & Ucup di taman: santai keliling saat cerah/sakura, dan OTOMATIS lari berteduh saat hujan!
+    const isRaining = weather === 'rain';
+    for (const cat of outdoorCats) {
+      const pSeq = cat.getPetSeq();
+      if (pSeq !== cat.lastPetSeq) {
+        cat.lastPetSeq = pSeq;
+        cat.hopTimer = 1.25;
+        cat.wait = 2.6;
+        cat.mode = 'sit';
+        cat.facingRight = player.x >= cat.pos.x;
+        const targetCat = cat;
+        outdoorCatEmotes.spawn({
+          scene,
+          emote: 'heart',
+          getAnchor: () => targetCat.pos,
+          heightOffset: 1.02,
+          baseScale: 0.86,
+          duration: 2.25,
+        });
+      }
+
+      const groundY = isRaining && Math.hypot(cat.pos.x - cat.shelter.x, cat.pos.z - cat.shelter.z) < 1.35
+        ? cat.shelter.y
+        : cat.baseY;
+
+      if (cat.hopTimer > 0) {
+        cat.hopTimer = Math.max(0, cat.hopTimer - stepDt);
+        const prog = 1 - cat.hopTimer / 1.25;
+        const hopY = Math.abs(Math.sin(prog * Math.PI * 2)) * 0.36;
+        setSpriteCell(cat.tex, 2, cat.facingRight ? 1 : 0, 4, 2);
+        cat.pos.y = groundY + 0.48;
+        cat.sprite.position.set(cat.pos.x, groundY + 0.48 + hopY, cat.pos.z);
+        cat.shadow.position.set(cat.pos.x, groundY + 0.04, cat.pos.z);
+        continue;
+      }
+
+      if (isRaining) {
+        // Mode Hujan: cepat-cepat berlari ke tempat berteduh kering lalu meringkuk/duduk nyaman!
+        cat.wasSheltering = true;
+        const dx = cat.shelter.x - cat.pos.x;
+        const dz = cat.shelter.z - cat.pos.z;
+        const dist = Math.hypot(dx, dz);
+        if (dist > 0.12 && dt > 0) {
+          const runSpd = 2.75 * dt;
+          const mv = Math.min(dist, runSpd);
+          cat.pos.x += (dx / dist) * mv;
+          cat.pos.z += (dz / dist) * mv;
+          cat.facingRight = dx >= 0;
+          cat.anim += dt * 9.6;
+          const curY = dist < 1.4 ? cat.shelter.y : cat.baseY;
+          cat.pos.y = curY + 0.48;
+          setSpriteCell(cat.tex, Math.floor(cat.anim) % 2, cat.facingRight ? 1 : 0, 4, 2);
+          cat.sprite.position.set(cat.pos.x, curY + 0.48 + Math.abs(Math.sin(cat.anim)) * 0.06, cat.pos.z);
+          cat.shadow.position.set(cat.pos.x, curY + 0.04, cat.pos.z);
+        } else {
+          cat.pos.set(cat.shelter.x, cat.shelter.y + 0.48, cat.shelter.z);
+          cat.facingRight = cat.shelter.faceRight;
+          // Bergantian duduk menatap hujan & meringkuk tidur nyaman di tempat teduh
+          const napping = Math.sin(t * 0.22 + (cat.id === 'cat_asep' ? 0 : 2.1)) > -0.25;
+          setSpriteCell(cat.tex, napping ? 3 : 2, cat.facingRight ? 1 : 0, 4, 2);
+          const breathe = Math.sin(t * 2.5) * 0.014;
+          cat.sprite.position.set(cat.pos.x, cat.shelter.y + 0.48 + breathe, cat.pos.z);
+          cat.shadow.position.set(cat.pos.x, cat.shelter.y + 0.04, cat.pos.z);
+        }
+      } else {
+        if (cat.wasSheltering) {
+          cat.wasSheltering = false;
+          cat.wait = 0.2;
+          cat.mode = 'walk';
+          cat.nextIdx = 0;
+          cat.target.set(cat.nodes[0].x, cat.baseY + 0.48, cat.nodes[0].z);
+        }
+        if (dt > 0) {
+          if (cat.wait > 0) {
+            cat.wait -= dt;
+            const col = cat.mode === 'sleep' ? 3 : 2;
+            setSpriteCell(cat.tex, col, cat.facingRight ? 1 : 0, 4, 2);
+            const breathe = Math.sin(t * 2.8) * 0.013;
+            cat.pos.y = cat.baseY + 0.48;
+            cat.sprite.position.set(cat.pos.x, cat.baseY + 0.48 + breathe, cat.pos.z);
+            if (cat.wait <= 0) {
+              const cur = cat.nodes[cat.nodeIdx];
+              cat.nextIdx = cur.neighbors[Math.floor(Math.random() * cur.neighbors.length)];
+              cat.target.set(cat.nodes[cat.nextIdx].x, cat.baseY + 0.48, cat.nodes[cat.nextIdx].z);
+              cat.mode = 'walk';
+            }
+          } else {
+            const dx = cat.target.x - cat.pos.x;
+            const dz = cat.target.z - cat.pos.z;
+            const dist = Math.hypot(dx, dz);
+            if (dist < 0.12) {
+              cat.nodeIdx = cat.nextIdx;
+              const node = cat.nodes[cat.nodeIdx];
+              cat.mode = node.napSpot && Math.random() < 0.38 ? 'sleep' : 'sit';
+              cat.wait = cat.mode === 'sleep' ? 3.5 + Math.random() * 2.4 : 1.8 + Math.random() * 1.8;
+            } else {
+              const spd = 1.28 * dt;
+              cat.pos.x += (dx / dist) * spd;
+              cat.pos.z += (dz / dist) * spd;
+              cat.pos.y = cat.baseY + 0.48;
+              cat.facingRight = dx >= 0;
+              cat.anim += dt * 6.6;
+              setSpriteCell(cat.tex, Math.floor(cat.anim) % 2, cat.facingRight ? 1 : 0, 4, 2);
+              cat.sprite.position.set(cat.pos.x, cat.baseY + 0.48 + Math.abs(Math.sin(cat.anim)) * 0.045, cat.pos.z);
+            }
+          }
+        }
+        cat.shadow.position.set(cat.pos.x, cat.baseY + 0.04, cat.pos.z);
+      }
+    }
+    outdoorCatEmotes.update(dt);
   };
 
   return {
@@ -2802,6 +3039,11 @@ export function buildGardenWorld(
     dispose: () => {
       disposed = true;
       chickenEmotes.dispose();
+      outdoorCatEmotes.dispose();
+      outdoorCats.forEach((c) => {
+        c.tex.dispose();
+        (c.sprite.material as THREE.Material).dispose();
+      });
       floatingPetals.forEach((p) => {
         scene.remove(p.mesh);
         (p.mesh.material as THREE.Material).dispose();

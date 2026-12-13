@@ -329,6 +329,72 @@ export const giftConfig = {
     ],
   },
 
+  /** Dua kucing luar rumah: Asep (hitam tuksedo) & Ucup (kucing mujaer) yang otomatis berteduh saat hujan! */
+  outdoorCats: {
+    asep: {
+      name: 'Asep',
+      petLines: [
+        [
+          'Meooong~ *Asep duduk tegak sok ganteng sambil mengedip pelan*',
+          '(Terjemahan Asep: "Halo bos ulang tahun! Asep ini satpam resmi halaman depan rumah, gajinya whiskas dua bungkus ya.")',
+        ],
+        [
+          'Prrr... *Asep nempel-nempelin pipi tuksedo item-putihnya ke kaki Deca*',
+          '(Terjemahan Asep: "Tuxedo Asep udah rapi banget nih buat hadir di pesta ulang tahunmu!")',
+        ],
+        [
+          'Mew! *Asep berguling pelan di depan teras sambil pamer cakar putihnya*',
+          '(Terjemahan Asep: "Kalau Mochi jaga dalam rumah, Asep jaga halaman depan biar nggak ada yang ganggu.")',
+        ],
+      ] as string[][],
+      shelterLines: [
+        [
+          'Meong brrr! *Asep meringkuk hangat di bawah atap teras depan rumah*',
+          '(Terjemahan Asep: "Hujan rintik gini enaknya neduh di teras dulu ya! Bulu item-putih Asep pantang basah.")',
+        ],
+        [
+          'Prrr... *Asep menatap tetesan hujan dari beranda kering sambil menguap*',
+          '(Terjemahan Asep: "Untung teras rumahnya teduh! Tunggu hujannya reda dulu ya baru Asep patroli lagi.")',
+        ],
+      ] as string[][],
+      partnerLines: [
+        `${SENDER}: "Haha Asep tuh gayanya kayak pakai jas tuksedo terus ya, rapi banget!"`,
+        `${SENDER}: "Pintar banget si Asep, begitu hujan langsung lari neduh ke teras rumah."`,
+      ],
+    },
+    ucup: {
+      name: 'Ucup',
+      petLines: [
+        [
+          'Meooong! *Ucup si kucing mujaer menggesek-gesek manja minta dielus kepalanya*',
+          '(Terjemahan Ucup: "Selamat ulang tahun Kak Deca! Ucup tadi habis mampir ke lapak Bu Sari tapi nggak dikasih ikan, sedih deh.")',
+        ],
+        [
+          'Prrr prrr~ *Ucup mengangkat ekor lorengnya tinggi-tinggi dengan bangga*',
+          '(Terjemahan Ucup: "Motif loreng mujaer Ucup keren kan? Kata orang-orang kucing mujaer itu paling setia lho!")',
+        ],
+        [
+          'Mew mew! *Ucup ikut jalan kecil di dekat dek Arcade sambil melirik Deca*',
+          '(Terjemahan Ucup: "Abis main Tetris atau Photobooth, jangan lupa elus Ucup lagi ya!")',
+        ],
+      ] as string[][],
+      shelterLines: [
+        [
+          'Meong~! *Ucup berteduh manis di bawah kanopi hijau-putih mesin Arcade*',
+          '(Terjemahan Ucup: "Hujan turun, Ucup langsung ngebut neduh di bawah kanopi Arcade! Hangat dan kering di sini.")',
+        ],
+        [
+          'Prrr... *Ucup melingkarkan badannya di dek kayu yang teduh dari hujan*',
+          '(Terjemahan Ucup: "Suara hujan di atap kanopi bikin Ucup ngantuk... boleh elus punggung Ucup bentar?")',
+        ],
+      ] as string[][],
+      partnerLines: [
+        `${SENDER}: "Gemes banget si Ucup, kucing mujaer paling santai sejagat taman!"`,
+        `${SENDER}: "Lihat deh, si Ucup langsung tahu tempat teduh paling pewe di bawah kanopi Arcade."`,
+      ],
+    },
+  },
+
   /** Karakter anak kecil perempuan (Naca, 6 tahun, berhijab) di ruang tamu. */
   child: {
     name: 'Naca',
@@ -406,6 +472,14 @@ export const giftConfig = {
     ],
     partnerToast: `${SENDER}: "Sini duduk santai dulu, sayaangg. Aku udah siapin teh hangat sama kue buah buat piknik kita." (Tekan gerak atau E untuk bangun)`,
     trioToast: `Naca: "Yeeey piknik bertiga dekat kincir angin! Naca mau kue stroberinya ya Mama!" (Tekan gerak atau E untuk bangun)`,
+  },
+  sofa: {
+    soloLines: [
+      'Duduk santai di sofa empuk dekat perapian hangat sambil ditemani Mochi. (Tekan gerak atau E untuk bangun)',
+      'Sofanya nyaman banget buat rebahan santai sambil dengerin musik ruang tamu.',
+    ],
+    partnerToast: `${SENDER}: "Duduk sebelahan di sofa gini sambil dengerin api perapian rasanya hangat banget ya, sayaangg." (Tekan gerak atau E untuk bangun)`,
+    trioToast: `Naca: "Asyiiik duduk bareng di sofa bertiga! Naca di tengah ya Mama sama Papa!" (Tekan gerak atau E untuk bangun)`,
   },
   weather: {
     clear: 'Cuaca taman: Cerah Tenang',
@@ -555,12 +629,16 @@ export const giftConfig = {
     vendorSpriteSheet: '/sprites/vendor-sheet.png',
     chickenSpriteSheet: '/sprites/chicken-sheet.png',
     catSpriteSheet: '/sprites/cat-sheet.png',
+    asepSpriteSheet: '/sprites/asep-sheet.png',
+    ucupSpriteSheet: '/sprites/ucup-sheet.png',
     portraits: {
       player: '/sprites/portraits/deca.png',
       partner: '/sprites/portraits/nanda.png',
       child: '/sprites/portraits/naca.png',
       vendor: '/sprites/portraits/vendor.png',
       cat: '/sprites/portraits/cat.png',
+      asep: '/sprites/portraits/asep.png',
+      ucup: '/sprites/portraits/ucup.png',
     },
   },
 

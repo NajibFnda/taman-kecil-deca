@@ -21,7 +21,7 @@ export function DialogueBox() {
     const p = dialogue.portrait;
     const customUrl = giftConfig.characters.portraits?.[p];
     if (customUrl) return customUrl;
-    if (p === 'cat' || p === 'child') return '';
+    if (p === 'cat' || p === 'child' || p === 'asep' || p === 'ucup') return '';
     const pal = giftConfig.characters[p];
     return portraitDataUrl(pal, 6, 'smile');
   }, [dialogue]);
