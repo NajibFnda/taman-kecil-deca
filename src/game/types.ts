@@ -51,6 +51,12 @@ export interface World {
     porch: { x: number; z: number };
     inside: { x: number; z: number };
   };
+  /** Opsional: info dudukan & titik turun ayunan di depan rumah untuk animasi naik ayunan. */
+  swingRig?: {
+    getSeatPos: (out: THREE.Vector3) => void;
+    dismountPos: { x: number; z: number };
+    boost: () => void;
+  };
   update: (dt: number, t: number, player: THREE.Vector3) => void;
   dispose: () => void;
 }

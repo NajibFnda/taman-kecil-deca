@@ -380,6 +380,18 @@ export const giftConfig = {
     ],
   },
 
+  /** Ayunan kayu berbunga di depan rumah. */
+  swing: {
+    soloLines: [
+      'Wuuush~ Angin sejuk depan rumah terasa nyaman banget di atas ayunan! (Tekan gerak atau E untuk turun)',
+      'Ayunan depan rumah berayun pelan sambil lihat taman bunga pink di sebelah. Tenang sekali!',
+      'Rasanya pengen duduk lama-lama di ayunan ini sambil dengerin lagu favoritmu.',
+    ],
+    partnerToast: `${SENDER}: "Pegangan yang erat ya, sayaangg! Aku temenin main ayunan di depan rumah." (Tekan gerak atau E untuk turun)`,
+    trioToast: `Naca: "Wiiiih seru banget naik ayunan bertiga di depan rumah! Lebih tinggi lagi, Papa!" (Tekan gerak atau E untuk turun)`,
+    dismountToast: 'Turun dari ayunan dengan santai.',
+  },
+
   /** Mini-game Mancing Santai di Sungai. */
   fishing: {
     title: 'Mancing Santai di Sungai',

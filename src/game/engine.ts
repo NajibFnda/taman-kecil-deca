@@ -80,6 +80,7 @@ export class GameEngine {
   private lastEmoteSeq = 0;
   private lastFwEmoteSeq = 0;
   private lastFlowerEmoteSeq = 0;
+  private lastSwingSeq = 0;
   private lastChickenEmoteSeq = 0;
   private lastCatEmoteSeq = 0;
   private lastFaceCameraSeq = 0;
@@ -87,6 +88,8 @@ export class GameEngine {
   private formationSide: 1 | -1 = 1;
   private lastDoorTransitionSeq = 0;
   private activeTransition: ActiveDoorTransition | null = null;
+  private wasRidingSwing = false;
+  private swingSeatPos = new THREE.Vector3();
 
   private keys = new Set<string>();
   private joy = { x: 0, y: 0 };
@@ -139,6 +142,7 @@ export class GameEngine {
         () => useGame.getState().timeOfDay,
         () => useGame.getState().fountainSplashSeq,
         () => useGame.getState().flowerPetalSeq,
+        () => useGame.getState().ridingSwing,
         () => useGame.getState().fireworkSeq,
         () => useGame.getState().chickenPetSeq,
       ),
@@ -238,6 +242,10 @@ export class GameEngine {
       this.activeTransition = null;
       this.worlds.garden.setFrontDoorTarget?.(0, true);
     }
+    this.wasRidingSwing = false;
+    if (useGame.getState().ridingSwing) {
+      useGame.setState({ ridingSwing: false });
+    }
     // Lepas dari scene lama
     this.emotes.clearScene(this.worlds[this.activeScene].scene);
     this.worlds[this.activeScene].scene.remove(
@@ -309,6 +317,9 @@ export class GameEngine {
     this.joy.x = x;
     this.joy.y = y;
     if (Math.abs(x) > 0.08 || Math.abs(y) > 0.08) {
+      if (useGame.getState().ridingSwing) {
+        useGame.getState().setRidingSwing(false);
+      }
       this.walkTarget = null;
       this.pendingInteract = null;
       this.faceCameraLock = false;
@@ -316,6 +327,10 @@ export class GameEngine {
   }
 
   triggerInteract() {
+    if (useGame.getState().ridingSwing) {
+      useGame.getState().setRidingSwing(false);
+      return;
+    }
     if (this.nearestId) {
       useGame.getState().interact(this.nearestId);
     }
@@ -359,6 +374,9 @@ export class GameEngine {
       code === 'ArrowRight'
     ) {
       e.preventDefault();
+      if (useGame.getState().ridingSwing) {
+        useGame.getState().setRidingSwing(false);
+      }
       this.keys.add(code);
       this.walkTarget = null;
       this.pendingInteract = null;
@@ -367,6 +385,11 @@ export class GameEngine {
     }
 
     if (code === 'KeyE' || code === 'Space') {
+      if (useGame.getState().ridingSwing) {
+        e.preventDefault();
+        useGame.getState().setRidingSwing(false);
+        return;
+      }
       if (this.nearestId) {
         e.preventDefault();
         useGame.getState().interact(this.nearestId);
@@ -452,6 +475,9 @@ export class GameEngine {
     // 2. Jika tidak, jalan menuju titik lantai yang diklik
     const groundHits = this.raycaster.intersectObjects(w.walkables, false);
     if (groundHits.length > 0) {
+      if (useGame.getState().ridingSwing) {
+        useGame.getState().setRidingSwing(false);
+      }
       const pt = groundHits[0].point;
       this.walkTarget = new THREE.Vector3(pt.x, 0, pt.z);
       this.pendingInteract = null;
@@ -639,6 +665,11 @@ export class GameEngine {
 
     if (!this.companionMounted && !this.childMounted) {
       this.faceCameraLock = false;
+      return;
+    }
+
+    // Saat sedang menaiki ayunan, posisi Deca/Nanda/Naca disinkronkan oleh syncSwingRiders()
+    if (state.ridingSwing && this.activeScene === 'garden') {
       return;
     }
 
@@ -957,8 +988,87 @@ export class GameEngine {
     }
   }
 
+  private dismountSwingNow() {
+    if (!this.wasRidingSwing) return;
+    this.wasRidingSwing = false;
+    const rig = this.world.swingRig;
+    const dPos = rig?.dismountPos ?? { x: this.playerPos.x, z: this.playerPos.z + 1.35 };
+    const dy = this.world.groundHeight(dPos.x, dPos.z);
+    this.playerPos.set(dPos.x, dy, dPos.z);
+    this.playerDir = 'down';
+    this.trail = [{ x: dPos.x, z: dPos.z }];
+    this.syncPlayerVisual(0);
+    if (this.childMounted) {
+      const cx = dPos.x + 0.85;
+      this.childPos.set(cx, this.world.groundHeight(cx, dPos.z), dPos.z + 0.04);
+      this.childDir = 'down';
+      this.syncChildVisual(0);
+    }
+    if (this.companionMounted) {
+      const px = dPos.x + (this.childMounted ? 1.65 : 1.0);
+      this.companionPos.set(px, this.world.groundHeight(px, dPos.z), dPos.z);
+      this.companionDir = 'down';
+      this.syncCompanionVisual(0);
+    }
+  }
+
+  private syncSwingRiders() {
+    const st = useGame.getState();
+    const rig = this.world.swingRig;
+    const riding = st.ridingSwing && this.activeScene === 'garden' && !!rig;
+
+    if (riding && rig) {
+      if (!this.wasRidingSwing) {
+        this.wasRidingSwing = true;
+        this.walkTarget = null;
+        this.pendingInteract = null;
+        this.faceCameraLock = false;
+        this.playerMoving = false;
+        rig.boost();
+      }
+      rig.getSeatPos(this.swingSeatPos);
+      const seat = this.swingSeatPos;
+      const groundY = this.world.groundHeight(seat.x, seat.z) + 0.065;
+      const both = this.companionMounted && this.childMounted;
+
+      // Susun posisi duduk di bangku ayunan (Naca selalu di tengah bila bertiga!)
+      const playerOffsetX = both ? -0.52 : this.companionMounted || this.childMounted ? -0.36 : 0;
+      this.playerPos.set(seat.x + playerOffsetX, seat.y - 0.16, seat.z + 0.04);
+      this.playerDir = 'down';
+      this.syncPlayerVisual(0);
+      this.playerShadow.position.set(this.playerPos.x, groundY, this.playerPos.z);
+
+      if (this.childMounted) {
+        const childOffsetX = both ? 0 : 0.36;
+        this.childPos.set(seat.x + childOffsetX, seat.y - 0.14, seat.z + 0.08);
+        this.childDir = 'down';
+        this.syncChildVisual(0);
+        this.childShadow.position.set(this.childPos.x, groundY, this.childPos.z);
+      }
+      if (this.companionMounted) {
+        const partnerOffsetX = both ? 0.52 : 0.36;
+        this.companionPos.set(seat.x + partnerOffsetX, seat.y - 0.16, seat.z + 0.04);
+        this.companionDir = 'down';
+        this.syncCompanionVisual(0);
+        this.companionShadow.position.set(this.companionPos.x, groundY, this.companionPos.z);
+      }
+      return;
+    }
+
+    if (this.wasRidingSwing) {
+      this.dismountSwingNow();
+    }
+  }
+
   private updateMovement(dt: number) {
     if (this.activeTransition) return;
+    if (useGame.getState().ridingSwing && this.activeScene === 'garden') {
+      this.playerMoving = false;
+      return;
+    }
+    if (this.wasRidingSwing) {
+      this.dismountSwingNow();
+    }
     if (!this.canControl()) {
       this.playerMoving = false;
       this.syncPlayerVisual(0);
@@ -1280,6 +1390,38 @@ export class GameEngine {
       }
     }
 
+    if (s.swingSeq !== this.lastSwingSeq) {
+      this.lastSwingSeq = s.swingSeq;
+      if (this.activeScene === 'garden') {
+        this.emotes.spawn({
+          scene,
+          emote: 'sparkle',
+          getAnchor: () => this.playerPos,
+          heightOffset: 2.95,
+          delay: 0.15,
+        });
+        if (this.companionMounted) {
+          this.emotes.spawn({
+            scene,
+            emote: 'heart',
+            getAnchor: () => this.companionPos,
+            heightOffset: 2.95,
+            delay: 0.45,
+          });
+        }
+        if (this.childMounted) {
+          this.emotes.spawn({
+            scene,
+            emote: 'smile',
+            getAnchor: () => this.childPos,
+            heightOffset: 2.25,
+            baseScale: 0.78,
+            delay: 0.65,
+          });
+        }
+      }
+    }
+
     if (s.chickenPetSeq !== this.lastChickenEmoteSeq) {
       this.lastChickenEmoteSeq = s.chickenPetSeq;
       if (this.companionMounted) {
@@ -1322,6 +1464,7 @@ export class GameEngine {
     this.updateMovement(dt);
     this.updateFamily(dt);
     this.world.update(paused ? 0 : dt, this.worldTime, this.playerPos);
+    this.syncSwingRiders();
     this.updateEmotes(dt);
     this.updateSpriteLighting();
     this.updateCamera(dt, paused);

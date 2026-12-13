@@ -200,6 +200,12 @@ export const sfx = {
       tone({ freq: N(m), dur: 0.24, type: 'sine', vol: 0.075, delay: 0.03 + i * 0.055 }),
     );
   },
+  // Ayunan kayu di depan rumah berayun santai
+  swing: () => {
+    tone({ freq: 240, dur: 0.22, type: 'triangle', vol: 0.06, slideTo: 310 });
+    tone({ freq: N(79), dur: 0.14, type: 'sine', vol: 0.08, delay: 0.08 });
+    tone({ freq: N(84), dur: 0.18, type: 'sine', vol: 0.08, delay: 0.16 });
+  },
   catchGood: () => {
     [76, 81, 84, 88, 93].forEach((m, i) =>
       tone({ freq: N(m), dur: 0.24, type: 'triangle', vol: 0.1, delay: i * 0.065 }),

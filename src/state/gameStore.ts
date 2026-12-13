@@ -35,6 +35,7 @@ export type InteractId =
   | 'cat'
   | 'fountain'
   | 'flowergarden'
+  | 'swing'
   | 'campfire'
   | 'windmill'
   | 'signpost'
@@ -95,6 +96,8 @@ interface GameState extends Progress {
   doorTransition: { seq: number; kind: 'enter-house' | 'exit-house' } | null;
   /** Status pintu kamar di dalam rumah (terbuka / tertutup dengan animasi engsel 3D). */
   bedroomDoorOpen: boolean;
+  /** Aktif saat Deca sedang duduk & berayun di ayunan depan rumah. */
+  ridingSwing: boolean;
   modal: ModalId | null;
   dialogue: Dialogue | null;
   toast: { id: number; text: string } | null;
@@ -108,6 +111,8 @@ interface GameState extends Progress {
   fountainSplashSeq: number;
   /** Naik setiap kali Deca menghirup wangi taman bunga pink untuk memicu kelopak melayang 3D. */
   flowerPetalSeq: number;
+  /** Naik setiap kali Deca menaiki ayunan di depan rumah. */
+  swingSeq: number;
   /** Naik setiap kali kembang api ulang tahun dinyalakan di taman. */
   fireworkSeq: number;
   /** Naik setiap kali Deca mengelus ayam terdekat agar ayam melompat + keluar hati. */
@@ -136,6 +141,7 @@ interface GameState extends Progress {
   travel: (scene: SceneId, spawn: GameState['spawn']) => void;
   startDoorTransition: (kind: 'enter-house' | 'exit-house') => void;
   setBedroomDoorOpen: (open: boolean) => void;
+  setRidingSwing: (on: boolean) => void;
   interact: (id: InteractId) => void;
   labelFor: (id: InteractId) => string | null;
   /** Aksi quest dari tombol modal */
@@ -170,6 +176,7 @@ let toastSeq = 0;
 let doorTransitionSeq = 0;
 let fountainLineIdx = 0;
 let flowerLineIdx = 0;
+let swingLineIdx = 0;
 let chickenLineIdx = 0;
 let catLineIdx = 0;
 let emoteSeq = 0;
@@ -184,6 +191,7 @@ export const useGame = create<GameState>()(
       fading: false,
       doorTransition: null,
       bedroomDoorOpen: false,
+      ridingSwing: false,
       modal: 'intro',
       dialogue: null,
       toast: null,
@@ -195,6 +203,7 @@ export const useGame = create<GameState>()(
       resetToken: 0,
       fountainSplashSeq: 0,
       flowerPetalSeq: 0,
+      swingSeq: 0,
       fireworkSeq: 0,
       chickenPetSeq: 0,
       catPetSeq: 0,
@@ -355,6 +364,33 @@ export const useGame = create<GameState>()(
         }
       },
 
+      setRidingSwing: (on) => {
+        const s = get();
+        if (s.ridingSwing === on) return;
+        if (on) {
+          sfx.swing();
+          set((st) => ({ ridingSwing: true, swingSeq: st.swingSeq + 1, nearby: null }));
+          if (s.childFollowing) {
+            get().showToast(giftConfig.swing.trioToast);
+          } else if (s.partnerFollowing) {
+            get().showToast(giftConfig.swing.partnerToast);
+          } else {
+            const list = giftConfig.swing.soloLines;
+            get().showToast(list[swingLineIdx % list.length]);
+            swingLineIdx += 1;
+          }
+          trackActivity({
+            type: 'swing',
+            label: 'Main ayunan di depan rumah',
+            detail: s.childFollowing ? 'Bersama Nanda & Naca' : s.partnerFollowing ? 'Bersama Nanda' : undefined,
+            step: s.step,
+          });
+        } else {
+          sfx.click();
+          set({ ridingSwing: false });
+        }
+      },
+
       labelFor: (id) => {
         const s = get();
         switch (id) {
@@ -382,6 +418,8 @@ export const useGame = create<GameState>()(
             return 'Lempar Koin Harapan';
           case 'flowergarden':
             return 'Hirup Wangi Bunga';
+          case 'swing':
+            return s.ridingSwing ? 'Turun dari Ayunan' : 'Main Ayunan';
           case 'campfire':
             return 'Hangatkan Diri';
           case 'windmill':
@@ -545,6 +583,10 @@ export const useGame = create<GameState>()(
               detail: s.childFollowing ? 'Bersama Nanda & Naca' : s.partnerFollowing ? 'Bersama Nanda' : undefined,
               step: s.step,
             });
+            return;
+          }
+          case 'swing': {
+            s.setRidingSwing(!s.ridingSwing);
             return;
           }
           case 'campfire':
@@ -800,6 +842,7 @@ export const useGame = create<GameState>()(
           fading: false,
           doorTransition: null,
           bedroomDoorOpen: false,
+          ridingSwing: false,
           laptopTab: 'letter',
           resetToken: s.resetToken + 1,
         }));
