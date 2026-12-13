@@ -4,12 +4,14 @@ import { useGame } from '../../state/gameStore';
 import {
   FireworkIcon,
   HelpIcon,
+  LanternIcon,
   LaptopIcon,
   LockIcon,
   MusicIcon,
   PausePlayIcon,
   SoundIcon,
   TimeOfDayIcon,
+  WeatherIcon,
 } from '../modals/PixelIcons';
 
 interface TopControlsProps {
@@ -25,7 +27,10 @@ export function TopControls({ onLockGate }: TopControlsProps) {
   const scene = useGame((s) => s.scene);
   const timeOfDay = useGame((s) => s.timeOfDay);
   const cycleTimeOfDay = useGame((s) => s.cycleTimeOfDay);
+  const weather = useGame((s) => s.weather);
+  const cycleWeather = useGame((s) => s.cycleWeather);
   const launchFireworks = useGame((s) => s.launchFireworks);
+  const launchLanterns = useGame((s) => s.launchLanterns);
   const soundOn = useGame((s) => s.soundOn);
   const setSoundOn = useGame((s) => s.setSoundOn);
   const motionPaused = useGame((s) => s.motionPaused);
@@ -89,18 +94,59 @@ export function TopControls({ onLockGate }: TopControlsProps) {
       )}
 
       {scene === 'garden' && (timeOfDay === 'night' || timeOfDay === 'sunset') && (
+        <>
+          <button
+            type="button"
+            onClick={() => {
+              initAudio();
+              launchLanterns();
+            }}
+            aria-label="Lepas lentera langit emas"
+            title="Lepas Lentera Langit di taman"
+            className="pixel-btn gold px-2.5 sm:px-3"
+          >
+            <LanternIcon size={18} />
+            <span className="hidden sm:inline">Lentera</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              initAudio();
+              launchFireworks();
+            }}
+            aria-label="Nyalakan kembang api ulang tahun"
+            title="Nyalakan Kembang Api di langit taman"
+            className="pixel-btn primary px-2.5 sm:px-3"
+          >
+            <FireworkIcon size={18} />
+            <span className="hidden sm:inline">Kembang Api</span>
+          </button>
+        </>
+      )}
+
+      {scene === 'garden' && (
         <button
           type="button"
           onClick={() => {
             initAudio();
-            launchFireworks();
+            cycleWeather();
           }}
-          aria-label="Nyalakan kembang api ulang tahun"
-          title="Nyalakan Kembang Api di langit taman"
-          className="pixel-btn primary px-2.5 sm:px-3"
+          aria-label={`Ubah cuaca taman (sekarang ${
+            weather === 'clear' ? 'Cerah' : weather === 'sakura' ? 'Sakura' : 'Hujan'
+          })`}
+          title={`Cuaca: ${weather === 'clear' ? 'Cerah' : weather === 'sakura' ? 'Angin Sakura' : 'Hujan Rintik'} (klik untuk ganti)`}
+          className={`pixel-btn px-2.5 sm:px-3 ${
+            weather === 'sakura'
+              ? '!bg-[#ffd8ec] !text-ink hover:!bg-[#ffe6f3]'
+              : weather === 'rain'
+                ? '!bg-[#314e6b] !text-[#fffaf0] hover:!bg-[#3d6082]'
+                : ''
+          }`}
         >
-          <FireworkIcon size={18} />
-          <span className="hidden sm:inline">Kembang Api</span>
+          <WeatherIcon mode={weather} size={18} />
+          <span className="hidden sm:inline">
+            {weather === 'clear' ? 'Cerah' : weather === 'sakura' ? 'Sakura' : 'Hujan'}
+          </span>
         </button>
       )}
 

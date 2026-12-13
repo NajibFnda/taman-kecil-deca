@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { sfx } from '../audio/sfx';
+import { setRainAmbience, sfx } from '../audio/sfx';
 import { giftConfig } from '../config/giftConfig';
-import { useGame, type EmoteId, type InteractId, type SceneId } from '../state/gameStore';
+import { useGame, type EmoteId, type InteractId, type SceneId, type WorldOutfit } from '../state/gameStore';
 import { EmoteBubbleManager } from './emoteBubbles';
 import { buildGardenWorld } from './gardenScene';
 import { buildInteriorWorld, INTERIOR_CHILD_POS, INTERIOR_PARTNER_POS } from './interiorScene';
@@ -47,7 +47,14 @@ export class GameEngine {
 
   private playerSprite: THREE.Sprite;
   private playerTex: THREE.CanvasTexture;
+  private playerSitTex: THREE.CanvasTexture;
   private playerShadow: THREE.Mesh;
+  private currentOutfit: WorldOutfit = 'default';
+  private playerCrown: THREE.Group;
+  private playerUmbrella: THREE.Group;
+  private companionUmbrella: THREE.Group;
+  private childUmbrella: THREE.Group;
+  private accessoryDisposables: { dispose: () => void }[] = [];
   private playerPos = new THREE.Vector3(0, 0, 20.5);
   private playerDir: Dir = 'up';
   private playerMoving = false;
@@ -58,6 +65,7 @@ export class GameEngine {
   // Companion Nanda yang mengikuti Deca lintas ruangan (ruang tamu <-> taman)
   private companionSprite: THREE.Sprite;
   private companionTex: THREE.CanvasTexture;
+  private companionSitTex: THREE.CanvasTexture;
   private companionShadow: THREE.Mesh;
   private companionPos = new THREE.Vector3(0.35, 0, -2.05);
   private companionDir: Dir = 'down';
@@ -67,6 +75,7 @@ export class GameEngine {
   // Companion Naca (anak perempuan 6 tahun berhijab) yang bisa ikut jalan-jalan bertiga
   private childSprite: THREE.Sprite;
   private childTex: THREE.CanvasTexture;
+  private childSitTex: THREE.CanvasTexture;
   private childShadow: THREE.Mesh;
   private childPos = new THREE.Vector3(-1.15, 0, -2.05);
   private childDir: Dir = 'down';
@@ -81,6 +90,8 @@ export class GameEngine {
   private lastFwEmoteSeq = 0;
   private lastFlowerEmoteSeq = 0;
   private lastSwingSeq = 0;
+  private lastPicnicSeq = 0;
+  private lastLanternSeq = 0;
   private lastChickenEmoteSeq = 0;
   private lastCatEmoteSeq = 0;
   private lastFaceCameraSeq = 0;
@@ -89,6 +100,8 @@ export class GameEngine {
   private lastDoorTransitionSeq = 0;
   private activeTransition: ActiveDoorTransition | null = null;
   private wasRidingSwing = false;
+  private wasSittingPicnic = false;
+  private lastRainActive = false;
   private swingSeatPos = new THREE.Vector3();
 
   private keys = new Set<string>();
@@ -140,9 +153,12 @@ export class GameEngine {
         () => useGame.getState().step,
         () => useGame.getState().hasKey,
         () => useGame.getState().timeOfDay,
+        () => useGame.getState().weather,
         () => useGame.getState().fountainSplashSeq,
         () => useGame.getState().flowerPetalSeq,
         () => useGame.getState().ridingSwing,
+        () => useGame.getState().sittingPicnic,
+        () => useGame.getState().lanternSeq,
         () => useGame.getState().fireworkSeq,
         () => useGame.getState().chickenPetSeq,
       ),
@@ -155,15 +171,27 @@ export class GameEngine {
         () => useGame.getState().catPetSeq,
         () => useGame.getState().bedroomDoorOpen,
         () => useGame.getState().timeOfDay,
+        () => useGame.getState().cakeDesign,
+        () => useGame.getState().cakeSeq,
+        () => useGame.getState().savedStrips,
+        () => useGame.getState().stripSeq,
       ),
     };
 
-    // Sprite pemain chibi 2D PNG ilustrasi (dengan fallback prosedural saat memuat)
+    // Sprite pemain chibi 2D PNG ilustrasi (dengan dukungan 3 outfit & pose duduk asli!)
+    const initOutfit = useGame.getState().playerOutfit;
+    this.currentOutfit = initOutfit;
     const sheet = createCharacterSheet(giftConfig.characters.player);
     this.playerTex = smoothTexture(sheet, false);
     this.playerTex.repeat.set(1 / 4, 1 / 4);
     this.playerTex.offset.set(0, 1 - 1 / 4);
-    loadSpriteTextureInto(this.playerTex, giftConfig.characters.playerSpriteSheet, () => this.disposed);
+    loadSpriteTextureInto(this.playerTex, this.outfitSheetUrl(initOutfit), () => this.disposed);
+
+    const sitFallback = document.createElement('canvas');
+    sitFallback.width = 64;
+    sitFallback.height = 88;
+    this.playerSitTex = smoothTexture(sitFallback, false);
+    loadSpriteTextureInto(this.playerSitTex, this.outfitSitUrl(initOutfit), () => this.disposed);
 
     const pMat = new THREE.SpriteMaterial({ map: this.playerTex, transparent: true, alphaTest: 0.08 });
     this.playerSprite = new THREE.Sprite(pMat);
@@ -174,12 +202,20 @@ export class GameEngine {
     const shMat = new THREE.MeshBasicMaterial({ color: '#1b1a18', transparent: true, opacity: 0.24, depthWrite: false });
     this.playerShadow = new THREE.Mesh(shGeo, shMat);
 
+    // Aksesori 3D: Mahkota Ulang Tahun Emas & Payung Hujan Pastel
+    this.playerCrown = this.buildBirthdayCrown();
+    this.playerUmbrella = this.buildPastelUmbrella('#ff8fd6', '#fff4fa', 1.0);
+    this.companionUmbrella = this.buildPastelUmbrella('#8cb396', '#f7f2e8', 1.02);
+    this.childUmbrella = this.buildPastelUmbrella('#ffc2e6', '#fff7fb', 0.78);
+
     // Sprite Companion Nanda (aktif saat Deca mengajak Nanda ke Photobooth)
     const compSheet = createCharacterSheet(giftConfig.characters.partner);
     this.companionTex = smoothTexture(compSheet, false);
     this.companionTex.repeat.set(1 / 4, 1 / 4);
     this.companionTex.offset.set(0, 1 - 1 / 4);
     loadSpriteTextureInto(this.companionTex, giftConfig.characters.partnerSpriteSheet, () => this.disposed);
+    this.companionSitTex = smoothTexture(sitFallback, false);
+    loadSpriteTextureInto(this.companionSitTex, '/sprites/poses/nanda-sit.png', () => this.disposed);
     const cMat = new THREE.SpriteMaterial({ map: this.companionTex, transparent: true, alphaTest: 0.08 });
     this.companionSprite = new THREE.Sprite(cMat);
     this.companionSprite.scale.set(1.56, 2.34, 1);
@@ -199,6 +235,8 @@ export class GameEngine {
     this.childTex.repeat.set(1 / 4, 1 / 4);
     this.childTex.offset.set(0, 1 - 1 / 4);
     loadSpriteTextureInto(this.childTex, giftConfig.characters.childSpriteSheet, () => this.disposed);
+    this.childSitTex = smoothTexture(sitFallback, false);
+    loadSpriteTextureInto(this.childSitTex, '/sprites/poses/naca-sit.png', () => this.disposed);
     const chMat = new THREE.SpriteMaterial({ map: this.childTex, transparent: true, alphaTest: 0.08 });
     this.childSprite = new THREE.Sprite(chMat);
     this.childSprite.scale.set(1.12, 1.68, 1);
@@ -229,6 +267,89 @@ export class GameEngine {
     this.loop(this.lastTime);
   }
 
+  private outfitSheetUrl(o: WorldOutfit): string {
+    if (o === 'ivory') return '/sprites/deca-ivory-sheet.png';
+    if (o === 'pink') return '/sprites/deca-pink-sheet.png';
+    return giftConfig.characters.playerSpriteSheet;
+  }
+
+  private outfitSitUrl(o: WorldOutfit): string {
+    if (o === 'ivory') return '/sprites/poses/deca-ivory-sit.png';
+    if (o === 'pink') return '/sprites/poses/deca-pink-sit.png';
+    return '/sprites/poses/deca-sit.png';
+  }
+
+  private trackAcc<T extends { dispose: () => void }>(item: T): T {
+    this.accessoryDisposables.push(item);
+    return item;
+  }
+
+  private buildBirthdayCrown(): THREE.Group {
+    const g = new THREE.Group();
+    const goldMat = this.trackAcc(
+      new THREE.MeshStandardMaterial({
+        color: '#f7d55e',
+        emissive: new THREE.Color('#f0b63a'),
+        emissiveIntensity: 0.45,
+        roughness: 0.3,
+        metalness: 0.35,
+      }),
+    );
+    const gemPink = this.trackAcc(
+      new THREE.MeshStandardMaterial({ color: '#ff70c4', emissive: new THREE.Color('#ff7ac8'), emissiveIntensity: 0.55, roughness: 0.25 }),
+    );
+    const pearl = this.trackAcc(new THREE.MeshStandardMaterial({ color: '#fff8fc', roughness: 0.25 }));
+
+    const band = new THREE.Mesh(this.trackAcc(new THREE.CylinderGeometry(0.18, 0.15, 0.12, 8)), goldMat);
+    band.position.y = 0.06;
+    g.add(band);
+    const spireGeo = this.trackAcc(new THREE.ConeGeometry(0.055, 0.17, 5));
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * Math.PI * 2;
+      const sp = new THREE.Mesh(spireGeo, goldMat);
+      sp.position.set(Math.cos(a) * 0.145, 0.18, Math.sin(a) * 0.145);
+      g.add(sp);
+    }
+    const ruby = new THREE.Mesh(this.trackAcc(new THREE.SphereGeometry(0.042, 8, 8)), gemPink);
+    ruby.position.set(0, 0.09, 0.175);
+    g.add(ruby);
+    for (const px of [-0.11, 0.11]) {
+      const pr = new THREE.Mesh(this.trackAcc(new THREE.SphereGeometry(0.028, 6, 6)), pearl);
+      pr.position.set(px, 0.09, 0.14);
+      g.add(pr);
+    }
+    g.visible = false;
+    return g;
+  }
+
+  private buildPastelUmbrella(canopyHex: string, trimHex: string, scale = 1): THREE.Group {
+    const g = new THREE.Group();
+    const canopyMat = this.trackAcc(new THREE.MeshStandardMaterial({ color: canopyHex, roughness: 0.65, side: THREE.DoubleSide }));
+    const trimMat = this.trackAcc(new THREE.MeshStandardMaterial({ color: trimHex, roughness: 0.7 }));
+    const woodMat = this.trackAcc(new THREE.MeshStandardMaterial({ color: '#5c3a24', roughness: 0.8 }));
+
+    const dome = new THREE.Mesh(
+      this.trackAcc(new THREE.SphereGeometry(0.84, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.48)),
+      canopyMat,
+    );
+    dome.position.y = 0.52;
+    g.add(dome);
+    const rim = new THREE.Mesh(this.trackAcc(new THREE.TorusGeometry(0.83, 0.035, 6, 18)), trimMat);
+    rim.rotation.x = Math.PI / 2;
+    rim.position.y = 0.57;
+    g.add(rim);
+    const tip = new THREE.Mesh(this.trackAcc(new THREE.ConeGeometry(0.05, 0.16, 6)), woodMat);
+    tip.position.y = 1.42;
+    g.add(tip);
+    const shaft = new THREE.Mesh(this.trackAcc(new THREE.CylinderGeometry(0.024, 0.024, 1.38, 6)), woodMat);
+    shaft.position.y = 0.68;
+    g.add(shaft);
+    g.scale.setScalar(scale);
+    g.rotation.z = -0.14;
+    g.visible = false;
+    return g;
+  }
+
   private get world(): World {
     return this.worlds[this.activeScene];
   }
@@ -243,24 +364,31 @@ export class GameEngine {
       this.worlds.garden.setFrontDoorTarget?.(0, true);
     }
     this.wasRidingSwing = false;
-    if (useGame.getState().ridingSwing) {
-      useGame.setState({ ridingSwing: false });
+    this.wasSittingPicnic = false;
+    this.setSittingMode(false);
+    const stNow = useGame.getState();
+    if (stNow.ridingSwing || stNow.sittingPicnic) {
+      useGame.setState({ ridingSwing: false, sittingPicnic: false });
     }
     // Lepas dari scene lama
     this.emotes.clearScene(this.worlds[this.activeScene].scene);
     this.worlds[this.activeScene].scene.remove(
       this.playerSprite,
       this.playerShadow,
+      this.playerCrown,
+      this.playerUmbrella,
       this.companionSprite,
       this.companionShadow,
+      this.companionUmbrella,
       this.childSprite,
       this.childShadow,
+      this.childUmbrella,
     );
     this.companionMounted = false;
     this.childMounted = false;
     this.activeScene = sceneId;
     const w = this.world;
-    w.scene.add(this.playerSprite, this.playerShadow);
+    w.scene.add(this.playerSprite, this.playerShadow, this.playerCrown, this.playerUmbrella, this.companionUmbrella, this.childUmbrella);
 
     const sp = w.spawns[spawnKey] ?? Object.values(w.spawns)[0];
     this.playerPos.set(sp.x, w.groundHeight(sp.x, sp.z), sp.z);
@@ -317,9 +445,9 @@ export class GameEngine {
     this.joy.x = x;
     this.joy.y = y;
     if (Math.abs(x) > 0.08 || Math.abs(y) > 0.08) {
-      if (useGame.getState().ridingSwing) {
-        useGame.getState().setRidingSwing(false);
-      }
+      const s = useGame.getState();
+      if (s.ridingSwing) s.setRidingSwing(false);
+      if (s.sittingPicnic) s.setSittingPicnic(false);
       this.walkTarget = null;
       this.pendingInteract = null;
       this.faceCameraLock = false;
@@ -327,12 +455,17 @@ export class GameEngine {
   }
 
   triggerInteract() {
-    if (useGame.getState().ridingSwing) {
-      useGame.getState().setRidingSwing(false);
+    const s = useGame.getState();
+    if (s.ridingSwing) {
+      s.setRidingSwing(false);
+      return;
+    }
+    if (s.sittingPicnic) {
+      s.setSittingPicnic(false);
       return;
     }
     if (this.nearestId) {
-      useGame.getState().interact(this.nearestId);
+      s.interact(this.nearestId);
     }
   }
 
@@ -374,9 +507,9 @@ export class GameEngine {
       code === 'ArrowRight'
     ) {
       e.preventDefault();
-      if (useGame.getState().ridingSwing) {
-        useGame.getState().setRidingSwing(false);
-      }
+      const s = useGame.getState();
+      if (s.ridingSwing) s.setRidingSwing(false);
+      if (s.sittingPicnic) s.setSittingPicnic(false);
       this.keys.add(code);
       this.walkTarget = null;
       this.pendingInteract = null;
@@ -385,14 +518,20 @@ export class GameEngine {
     }
 
     if (code === 'KeyE' || code === 'Space') {
-      if (useGame.getState().ridingSwing) {
+      const s = useGame.getState();
+      if (s.ridingSwing) {
         e.preventDefault();
-        useGame.getState().setRidingSwing(false);
+        s.setRidingSwing(false);
+        return;
+      }
+      if (s.sittingPicnic) {
+        e.preventDefault();
+        s.setSittingPicnic(false);
         return;
       }
       if (this.nearestId) {
         e.preventDefault();
-        useGame.getState().interact(this.nearestId);
+        s.interact(this.nearestId);
       }
       return;
     }
@@ -462,7 +601,7 @@ export class GameEngine {
       const found = hitList.find((h) => h.obj === hitObj || this.isDescendant(hitObj, h.obj));
       if (found) {
         const dist = Math.hypot(this.playerPos.x - found.item.pos.x, this.playerPos.z - found.item.pos.z);
-        if (found.item.id === 'cat' || dist <= found.item.radius + 1.0) {
+        if (found.item.id === 'cat' || found.item.id === 'polaroid_wall' || dist <= found.item.radius + 1.0) {
           useGame.getState().interact(found.item.id);
         } else {
           this.walkTarget = new THREE.Vector3(found.item.pos.x, 0, found.item.pos.z);
@@ -475,9 +614,9 @@ export class GameEngine {
     // 2. Jika tidak, jalan menuju titik lantai yang diklik
     const groundHits = this.raycaster.intersectObjects(w.walkables, false);
     if (groundHits.length > 0) {
-      if (useGame.getState().ridingSwing) {
-        useGame.getState().setRidingSwing(false);
-      }
+      const s = useGame.getState();
+      if (s.ridingSwing) s.setRidingSwing(false);
+      if (s.sittingPicnic) s.setSittingPicnic(false);
       const pt = groundHits[0].point;
       this.walkTarget = new THREE.Vector3(pt.x, 0, pt.z);
       this.pendingInteract = null;
@@ -668,8 +807,8 @@ export class GameEngine {
       return;
     }
 
-    // Saat sedang menaiki ayunan, posisi Deca/Nanda/Naca disinkronkan oleh syncSwingRiders()
-    if (state.ridingSwing && this.activeScene === 'garden') {
+    // Saat sedang duduk di ayunan atau tikar piknik, posisi & pose duduk disinkronkan oleh syncSeatedCharacters()
+    if ((state.ridingSwing || state.sittingPicnic) && this.activeScene === 'garden') {
       return;
     }
 
@@ -988,11 +1127,47 @@ export class GameEngine {
     }
   }
 
-  private dismountSwingNow() {
-    if (!this.wasRidingSwing) return;
-    this.wasRidingSwing = false;
-    const rig = this.world.swingRig;
-    const dPos = rig?.dismountPos ?? { x: this.playerPos.x, z: this.playerPos.z + 1.35 };
+  private setSittingMode(seated: boolean) {
+    const pMat = this.playerSprite.material as THREE.SpriteMaterial;
+    const cMat = this.companionSprite.material as THREE.SpriteMaterial;
+    const chMat = this.childSprite.material as THREE.SpriteMaterial;
+    if (seated) {
+      if (pMat.map !== this.playerSitTex) {
+        pMat.map = this.playerSitTex;
+        pMat.needsUpdate = true;
+      }
+      this.playerSprite.scale.set(1.48, 2.04, 1);
+      if (cMat.map !== this.companionSitTex) {
+        cMat.map = this.companionSitTex;
+        cMat.needsUpdate = true;
+      }
+      this.companionSprite.scale.set(1.48, 2.04, 1);
+      if (chMat.map !== this.childSitTex) {
+        chMat.map = this.childSitTex;
+        chMat.needsUpdate = true;
+      }
+      this.childSprite.scale.set(1.06, 1.46, 1);
+    } else {
+      if (pMat.map !== this.playerTex) {
+        pMat.map = this.playerTex;
+        pMat.needsUpdate = true;
+      }
+      this.playerSprite.scale.set(1.56, 2.34, 1);
+      if (cMat.map !== this.companionTex) {
+        cMat.map = this.companionTex;
+        cMat.needsUpdate = true;
+      }
+      this.companionSprite.scale.set(1.56, 2.34, 1);
+      if (chMat.map !== this.childTex) {
+        chMat.map = this.childTex;
+        chMat.needsUpdate = true;
+      }
+      this.childSprite.scale.set(1.12, 1.68, 1);
+    }
+  }
+
+  private dismountSeatNow(dPos: { x: number; z: number }) {
+    this.setSittingMode(false);
     const dy = this.world.groundHeight(dPos.x, dPos.z);
     this.playerPos.set(dPos.x, dy, dPos.z);
     this.playerDir = 'down';
@@ -1012,62 +1187,181 @@ export class GameEngine {
     }
   }
 
-  private syncSwingRiders() {
-    const st = useGame.getState();
-    const rig = this.world.swingRig;
-    const riding = st.ridingSwing && this.activeScene === 'garden' && !!rig;
+  private dismountSwingNow() {
+    if (!this.wasRidingSwing) return;
+    this.wasRidingSwing = false;
+    const dPos = this.world.swingRig?.dismountPos ?? { x: this.playerPos.x, z: this.playerPos.z + 1.35 };
+    this.dismountSeatNow(dPos);
+  }
 
-    if (riding && rig) {
+  private dismountPicnicNow() {
+    if (!this.wasSittingPicnic) return;
+    this.wasSittingPicnic = false;
+    const dPos = this.world.picnicRig?.dismountPos ?? { x: this.playerPos.x, z: this.playerPos.z + 1.6 };
+    this.dismountSeatNow(dPos);
+  }
+
+  private syncSeatedCharacters() {
+    const st = useGame.getState();
+    const swRig = this.world.swingRig;
+    const picRig = this.world.picnicRig;
+    const riding = st.ridingSwing && this.activeScene === 'garden' && !!swRig;
+    const picnicking = !riding && st.sittingPicnic && this.activeScene === 'garden' && !!picRig;
+
+    if (riding && swRig) {
+      if (this.wasSittingPicnic) this.wasSittingPicnic = false;
       if (!this.wasRidingSwing) {
         this.wasRidingSwing = true;
         this.walkTarget = null;
         this.pendingInteract = null;
         this.faceCameraLock = false;
         this.playerMoving = false;
-        rig.boost();
+        swRig.boost();
       }
-      rig.getSeatPos(this.swingSeatPos);
+      this.setSittingMode(true);
+      swRig.getSeatPos(this.swingSeatPos);
       const seat = this.swingSeatPos;
       const groundY = this.world.groundHeight(seat.x, seat.z) + 0.065;
       const both = this.companionMounted && this.childMounted;
 
-      // Susun posisi duduk di bangku ayunan (Naca selalu di tengah bila bertiga!)
+      // Pose duduk asli di atas bantalan ayunan (kaki menggantung manis di tepi bangku, Naca di tengah saat bertiga!)
       const playerOffsetX = both ? -0.52 : this.companionMounted || this.childMounted ? -0.36 : 0;
-      this.playerPos.set(seat.x + playerOffsetX, seat.y - 0.16, seat.z + 0.04);
+      this.playerPos.set(seat.x + playerOffsetX, seat.y, seat.z + 0.14);
       this.playerDir = 'down';
-      this.syncPlayerVisual(0);
-      this.playerShadow.position.set(this.playerPos.x, groundY, this.playerPos.z);
+      this.playerSprite.position.set(this.playerPos.x, seat.y + 0.56, this.playerPos.z);
+      this.playerShadow.position.set(this.playerPos.x, groundY, seat.z);
 
       if (this.childMounted) {
         const childOffsetX = both ? 0 : 0.36;
-        this.childPos.set(seat.x + childOffsetX, seat.y - 0.14, seat.z + 0.08);
+        this.childPos.set(seat.x + childOffsetX, seat.y, seat.z + 0.18);
         this.childDir = 'down';
-        this.syncChildVisual(0);
-        this.childShadow.position.set(this.childPos.x, groundY, this.childPos.z);
+        this.childSprite.position.set(this.childPos.x, seat.y + 0.4, this.childPos.z);
+        this.childShadow.position.set(this.childPos.x, groundY, seat.z);
       }
       if (this.companionMounted) {
         const partnerOffsetX = both ? 0.52 : 0.36;
-        this.companionPos.set(seat.x + partnerOffsetX, seat.y - 0.16, seat.z + 0.04);
+        this.companionPos.set(seat.x + partnerOffsetX, seat.y, seat.z + 0.14);
         this.companionDir = 'down';
-        this.syncCompanionVisual(0);
-        this.companionShadow.position.set(this.companionPos.x, groundY, this.companionPos.z);
+        this.companionSprite.position.set(this.companionPos.x, seat.y + 0.56, this.companionPos.z);
+        this.companionShadow.position.set(this.companionPos.x, groundY, seat.z);
+      }
+      return;
+    }
+
+    if (picnicking && picRig) {
+      if (this.wasRidingSwing) this.wasRidingSwing = false;
+      if (!this.wasSittingPicnic) {
+        this.wasSittingPicnic = true;
+        this.walkTarget = null;
+        this.pendingInteract = null;
+        this.faceCameraLock = false;
+        this.playerMoving = false;
+      }
+      this.setSittingMode(true);
+      const both = this.companionMounted && this.childMounted;
+      const centerSeat = picRig.seats[0];
+      const leftSeat = picRig.seats[1];
+      const rightSeat = picRig.seats[2];
+
+      const pSeat = both || this.companionMounted || this.childMounted ? leftSeat : centerSeat;
+      this.playerPos.set(pSeat.x, pSeat.y, pSeat.z);
+      this.playerDir = 'down';
+      this.playerSprite.position.set(pSeat.x, pSeat.y + 0.82, pSeat.z);
+      this.playerShadow.position.set(pSeat.x, pSeat.y - 0.04, pSeat.z);
+
+      if (this.childMounted) {
+        const cSeat = both ? centerSeat : rightSeat;
+        this.childPos.set(cSeat.x, cSeat.y, cSeat.z);
+        this.childDir = 'down';
+        this.childSprite.position.set(cSeat.x, cSeat.y + 0.6, cSeat.z);
+        this.childShadow.position.set(cSeat.x, cSeat.y - 0.04, cSeat.z);
+      }
+      if (this.companionMounted) {
+        this.companionPos.set(rightSeat.x, rightSeat.y, rightSeat.z);
+        this.companionDir = 'down';
+        this.companionSprite.position.set(rightSeat.x, rightSeat.y + 0.82, rightSeat.z);
+        this.companionShadow.position.set(rightSeat.x, rightSeat.y - 0.04, rightSeat.z);
       }
       return;
     }
 
     if (this.wasRidingSwing) {
       this.dismountSwingNow();
+    } else if (this.wasSittingPicnic) {
+      this.dismountPicnicNow();
+    }
+  }
+
+  private syncAccessoriesAndAudio() {
+    const st = useGame.getState();
+
+    // Sinkronkan outfit baju Deca saat diganti lewat Lemari Kamar Tidur
+    if (st.playerOutfit !== this.currentOutfit) {
+      this.currentOutfit = st.playerOutfit;
+      loadSpriteTextureInto(this.playerTex, this.outfitSheetUrl(st.playerOutfit), () => this.disposed);
+      loadSpriteTextureInto(this.playerSitTex, this.outfitSitUrl(st.playerOutfit), () => this.disposed);
+    }
+
+    // Mahkota ulang tahun 3D di puncak kepala Deca
+    const seated = this.wasRidingSwing || this.wasSittingPicnic;
+    this.playerCrown.visible = st.wearCrown;
+    if (st.wearCrown) {
+      const bob = Math.sin(this.worldTime * 3.5) * 0.025;
+      this.playerCrown.position.set(
+        this.playerSprite.position.x,
+        this.playerSprite.position.y + (seated ? 0.9 : 1.06) + bob,
+        this.playerSprite.position.z + 0.08,
+      );
+      this.playerCrown.rotation.y = Math.sin(this.worldTime * 1.4) * 0.25;
+    }
+
+    // Payung pastel 3D otomatis terbuka saat hujan rintik di taman!
+    const showRainGear = st.weather === 'rain' && this.activeScene === 'garden';
+    this.playerUmbrella.visible = showRainGear;
+    if (showRainGear) {
+      this.playerUmbrella.position.set(
+        this.playerSprite.position.x + 0.22,
+        this.playerSprite.position.y + (seated ? 0.52 : 0.65),
+        this.playerSprite.position.z - 0.06,
+      );
+    }
+    this.companionUmbrella.visible = showRainGear && this.companionMounted;
+    if (this.companionUmbrella.visible) {
+      this.companionUmbrella.position.set(
+        this.companionSprite.position.x + 0.22,
+        this.companionSprite.position.y + (seated ? 0.52 : 0.65),
+        this.companionSprite.position.z - 0.06,
+      );
+    }
+    this.childUmbrella.visible = showRainGear && this.childMounted;
+    if (this.childUmbrella.visible) {
+      this.childUmbrella.position.set(
+        this.childSprite.position.x + 0.16,
+        this.childSprite.position.y + (seated ? 0.36 : 0.48),
+        this.childSprite.position.z - 0.05,
+      );
+    }
+
+    // Suara hujan rintik halus otomatis menyala saat hujan di taman
+    const rainAudioActive = showRainGear && st.started;
+    if (rainAudioActive !== this.lastRainActive) {
+      this.lastRainActive = rainAudioActive;
+      setRainAmbience(rainAudioActive);
     }
   }
 
   private updateMovement(dt: number) {
     if (this.activeTransition) return;
-    if (useGame.getState().ridingSwing && this.activeScene === 'garden') {
+    const st = useGame.getState();
+    if ((st.ridingSwing || st.sittingPicnic) && this.activeScene === 'garden') {
       this.playerMoving = false;
       return;
     }
     if (this.wasRidingSwing) {
       this.dismountSwingNow();
+    }
+    if (this.wasSittingPicnic) {
+      this.dismountPicnicNow();
     }
     if (!this.canControl()) {
       this.playerMoving = false;
@@ -1422,6 +1716,32 @@ export class GameEngine {
       }
     }
 
+    if (s.picnicSeq !== this.lastPicnicSeq) {
+      this.lastPicnicSeq = s.picnicSeq;
+      if (this.activeScene === 'garden') {
+        this.emotes.spawn({ scene, emote: 'heart', getAnchor: () => this.playerPos, heightOffset: 2.55, delay: 0.18 });
+        if (this.companionMounted) {
+          this.emotes.spawn({ scene, emote: 'smile', getAnchor: () => this.companionPos, heightOffset: 2.55, delay: 0.45 });
+        }
+        if (this.childMounted) {
+          this.emotes.spawn({ scene, emote: 'sparkle', getAnchor: () => this.childPos, heightOffset: 1.95, baseScale: 0.78, delay: 0.65 });
+        }
+      }
+    }
+
+    if (s.lanternSeq !== this.lastLanternSeq) {
+      this.lastLanternSeq = s.lanternSeq;
+      if (this.activeScene === 'garden') {
+        this.emotes.spawn({ scene, emote: 'sparkle', getAnchor: () => this.playerPos, heightOffset: 2.95, delay: 0.25 });
+        if (this.companionMounted) {
+          this.emotes.spawn({ scene, emote: 'heart', getAnchor: () => this.companionPos, heightOffset: 2.95, delay: 0.6 });
+        }
+        if (this.childMounted) {
+          this.emotes.spawn({ scene, emote: 'sparkle', getAnchor: () => this.childPos, heightOffset: 2.25, baseScale: 0.78, delay: 0.85 });
+        }
+      }
+    }
+
     if (s.chickenPetSeq !== this.lastChickenEmoteSeq) {
       this.lastChickenEmoteSeq = s.chickenPetSeq;
       if (this.companionMounted) {
@@ -1464,7 +1784,8 @@ export class GameEngine {
     this.updateMovement(dt);
     this.updateFamily(dt);
     this.world.update(paused ? 0 : dt, this.worldTime, this.playerPos);
-    this.syncSwingRiders();
+    this.syncSeatedCharacters();
+    this.syncAccessoriesAndAudio();
     this.updateEmotes(dt);
     this.updateSpriteLighting();
     this.updateCamera(dt, paused);
@@ -1483,15 +1804,20 @@ export class GameEngine {
     this.renderer.domElement.removeEventListener('pointerup', this.onPointerUp);
     this.resizeObs.disconnect();
 
+    setRainAmbience(false);
     this.emotes.dispose();
     this.worlds.garden.dispose();
     this.worlds.interior.dispose();
     this.playerTex.dispose();
+    this.playerSitTex.dispose();
     (this.playerSprite.material as THREE.Material).dispose();
     this.companionTex.dispose();
+    this.companionSitTex.dispose();
     (this.companionSprite.material as THREE.Material).dispose();
     this.childTex.dispose();
+    this.childSitTex.dispose();
     (this.childSprite.material as THREE.Material).dispose();
+    this.accessoryDisposables.forEach((d) => d.dispose());
     this.childShadow.geometry.dispose();
     this.playerShadow.geometry.dispose();
     (this.playerShadow.material as THREE.Material).dispose();

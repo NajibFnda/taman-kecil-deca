@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { music } from './audio/music';
-import { setSfxEnabled, sfx } from './audio/sfx';
+import { setRainAmbience, setSfxEnabled, sfx } from './audio/sfx';
 import { FishingApp } from './components/apps/FishingApp';
 import { PhotoboothApp } from './components/apps/PhotoboothApp';
 import { RetroLaptopOS } from './components/apps/RetroLaptopOS';
@@ -11,6 +11,7 @@ import { MobileControls } from './components/hud/MobileControls';
 import { QuestTracker } from './components/hud/QuestTracker';
 import { TopControls } from './components/hud/TopControls';
 import { AdminLogModal } from './components/modals/AdminLogModal';
+import { CakeStudioModal } from './components/modals/CakeStudioModal';
 import { CandleModal } from './components/modals/CandleModal';
 import { CelebrationModal } from './components/modals/CelebrationModal';
 import { ClueModal } from './components/modals/ClueModal';
@@ -21,6 +22,8 @@ import { IntroModal } from './components/modals/IntroModal';
 import { KeyFoundModal } from './components/modals/KeyFoundModal';
 import { LetterModal } from './components/modals/LetterModal';
 import { LockedDoorModal } from './components/modals/LockedDoorModal';
+import { PolaroidGalleryModal } from './components/modals/PolaroidGalleryModal';
+import { WardrobeModal } from './components/modals/WardrobeModal';
 import {
   applyPrivateGiftOverrides,
   giftConfig,
@@ -104,6 +107,7 @@ export function App() {
 
   const handleLockGate = useCallback(() => {
     music.pause();
+    setRainAmbience(false);
     clearGateSession();
     resetGiftConfigToPublic();
     music.setSongs(giftConfig.songs);
@@ -224,6 +228,9 @@ export function App() {
           {modal === 'tetris' && <TetrisArcade onClose={closeModal} />}
           {modal === 'photobooth' && <PhotoboothApp onClose={closeModal} />}
           {modal === 'fishing' && <FishingApp onClose={closeModal} />}
+          {modal === 'wardrobe' && <WardrobeModal />}
+          {modal === 'cake' && <CakeStudioModal />}
+          {modal === 'polaroids' && <PolaroidGalleryModal />}
         </>
       )}
     </main>

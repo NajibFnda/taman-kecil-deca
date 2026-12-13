@@ -392,6 +392,33 @@ export const giftConfig = {
     dismountToast: 'Turun dari ayunan dengan santai.',
   },
 
+  /** Lentera langit harapan (Sky Lanterns) & Spot Piknik sisi barat rumah. */
+  lanterns: {
+    switchedToNight: 'Langit diredupkan ke Malam supaya lentera emasnya berkilau indah di langit!',
+    soloToast: 'Puluhan lentera emas perlahan terbang membawa harapan ulang tahunmu ke langit malam.',
+    partnerToast: `${SENDER}: "Cantik banget langitnya penuh lentera... semoga semua harapanmu tahun ini terkabul ya, sayaangg."`,
+    trioToast: `Naca: "Waaah lenteranya terbang tinggi kayak bintang! Selamat ulang tahun Mama ${RECIPIENT}!"`,
+  },
+  picnic: {
+    soloLines: [
+      'Duduk santai di tikar piknik dekat kincir angin sambil menyeruput teh hangat dan buah segar. (Tekan gerak atau E untuk bangun)',
+      'Angin sore dari kincir angin bikin piknik di samping rumah ini terasa damai banget.',
+    ],
+    partnerToast: `${SENDER}: "Sini duduk santai dulu, sayaangg. Aku udah siapin teh hangat sama kue buah buat piknik kita." (Tekan gerak atau E untuk bangun)`,
+    trioToast: `Naca: "Yeeey piknik bertiga dekat kincir angin! Naca mau kue stroberinya ya Mama!" (Tekan gerak atau E untuk bangun)`,
+  },
+  weather: {
+    clear: 'Cuaca taman: Cerah Tenang',
+    sakura: 'Cuaca taman: Angin Kelopak Sakura Pink!',
+    rain: 'Cuaca taman: Hujan Rintik Hangat (payung terbuka otomatis!)',
+  },
+  cakeStudio: {
+    savedToast: 'Kue ulang tahun kreasimu sudah ditaruh di meja dapur & ruang tamu!',
+  },
+  polaroidWall: {
+    savedToast: 'Foto Photobooth barumu otomatis digantung di tali lampu peri Kamar Tidur!',
+  },
+
   /** Mini-game Mancing Santai di Sungai. */
   fishing: {
     title: 'Mancing Santai di Sungai',

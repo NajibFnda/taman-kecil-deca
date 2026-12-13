@@ -6,7 +6,25 @@ import { trackActivity } from '../lib/activityClient';
 
 export type SceneId = 'garden' | 'interior';
 export type TimeOfDay = 'day' | 'sunset' | 'night';
+export type WeatherMode = 'clear' | 'sakura' | 'rain';
+export type WorldOutfit = 'default' | 'ivory' | 'pink';
+export type CakeTopping = 'strawberry' | 'sakura' | 'stars' | 'choco';
 export type EmoteId = 'heart' | 'smile' | 'music' | 'sparkle';
+
+export interface CakeDesign {
+  frosting: string;
+  drip: string;
+  topping: CakeTopping;
+  candleColor: string;
+  label: string;
+}
+
+export interface SavedStrip {
+  id: string;
+  dataUrl: string;
+  label: string;
+  createdAt: string;
+}
 
 export type ModalId =
   | 'intro'
@@ -20,6 +38,9 @@ export type ModalId =
   | 'tetris'
   | 'photobooth'
   | 'fishing'
+  | 'wardrobe'
+  | 'cake'
+  | 'polaroids'
   | 'help';
 
 export type InteractId =
@@ -36,6 +57,8 @@ export type InteractId =
   | 'fountain'
   | 'flowergarden'
   | 'swing'
+  | 'picnic'
+  | 'lanterns'
   | 'campfire'
   | 'windmill'
   | 'signpost'
@@ -50,7 +73,9 @@ export type InteractId =
   | 'bed'
   | 'vanity'
   | 'wardrobe'
-  | 'playcorner';
+  | 'playcorner'
+  | 'kitchen_cake'
+  | 'polaroid_wall';
 
 export type Portrait = 'partner' | 'vendor' | 'player' | 'cat' | 'child';
 
@@ -78,6 +103,16 @@ interface Progress {
   childFollowing: boolean;
   /** Suasana waktu taman 3D: siang, senja, atau malam berkunang-kunang. */
   timeOfDay: TimeOfDay;
+  /** Cuaca lembut taman: cerah, angin kelopak sakura, atau hujan rintik hangat. */
+  weather: WeatherMode;
+  /** Outfit Deca di dunia 3D (dipilih dari lemari kamar tidur). */
+  playerOutfit: WorldOutfit;
+  /** Apakah Deca memakai mahkota kecil ulang tahun di dunia 3D. */
+  wearCrown: boolean;
+  /** Desain kue ulang tahun buatan Deca di dapur (tampil langsung di meja 3D!). */
+  cakeDesign: CakeDesign;
+  /** Foto strip Photobooth tersimpan yang otomatis digantung di dinding Kamar Tidur. */
+  savedStrips: SavedStrip[];
   /** Catatan harapan & balasan yang ditulis Deca di Laptop OS. */
   wishText: string;
   replyText: string;
@@ -98,6 +133,8 @@ interface GameState extends Progress {
   bedroomDoorOpen: boolean;
   /** Aktif saat Deca sedang duduk & berayun di ayunan depan rumah. */
   ridingSwing: boolean;
+  /** Aktif saat Deca sedang duduk santai di tikar piknik sisi barat rumah. */
+  sittingPicnic: boolean;
   modal: ModalId | null;
   dialogue: Dialogue | null;
   toast: { id: number; text: string } | null;
@@ -113,6 +150,14 @@ interface GameState extends Progress {
   flowerPetalSeq: number;
   /** Naik setiap kali Deca menaiki ayunan di depan rumah. */
   swingSeq: number;
+  /** Naik setiap kali Deca duduk di tikar piknik sisi barat rumah. */
+  picnicSeq: number;
+  /** Naik setiap kali lentera langit emas dilepaskan ke langit taman. */
+  lanternSeq: number;
+  /** Naik setiap kali desain kue ulang tahun diperbarui. */
+  cakeSeq: number;
+  /** Naik setiap kali galeri polaroid dinding kamar berubah. */
+  stripSeq: number;
   /** Naik setiap kali kembang api ulang tahun dinyalakan di taman. */
   fireworkSeq: number;
   /** Naik setiap kali Deca mengelus ayam terdekat agar ayam melompat + keluar hati. */
@@ -133,7 +178,9 @@ interface GameState extends Progress {
   setSoundOn: (on: boolean) => void;
   setMotionPaused: (paused: boolean) => void;
   cycleTimeOfDay: () => void;
+  cycleWeather: () => void;
   launchFireworks: () => void;
+  launchLanterns: () => void;
   triggerEmote: (id: EmoteId) => void;
   triggerFaceCamera: () => void;
   recordFishCatch: (catchName?: string) => void;
@@ -142,6 +189,12 @@ interface GameState extends Progress {
   startDoorTransition: (kind: 'enter-house' | 'exit-house') => void;
   setBedroomDoorOpen: (open: boolean) => void;
   setRidingSwing: (on: boolean) => void;
+  setSittingPicnic: (on: boolean) => void;
+  setPlayerOutfit: (outfit: WorldOutfit) => void;
+  setWearCrown: (on: boolean) => void;
+  setCakeDesign: (design: CakeDesign) => void;
+  savePhotoboothStrip: (dataUrl: string, label: string) => void;
+  deletePhotoboothStrip: (id: string) => void;
   interact: (id: InteractId) => void;
   labelFor: (id: InteractId) => string | null;
   /** Aksi quest dari tombol modal */
@@ -157,6 +210,14 @@ interface GameState extends Progress {
   restart: () => void;
 }
 
+const DEFAULT_CAKE: CakeDesign = {
+  frosting: '#ffd2e4',
+  drip: '#ff7db4',
+  topping: 'strawberry',
+  candleColor: '#f7d55e',
+  label: `HBD ${giftConfig.recipientName}!`,
+};
+
 const initialProgress: Progress = {
   step: 1,
   hasKey: false,
@@ -166,6 +227,11 @@ const initialProgress: Progress = {
   partnerFollowing: false,
   childFollowing: false,
   timeOfDay: 'day',
+  weather: 'clear',
+  playerOutfit: 'default',
+  wearCrown: false,
+  cakeDesign: DEFAULT_CAKE,
+  savedStrips: [],
   wishText: '',
   replyText: '',
   replyMood: 'Terharu',
@@ -177,6 +243,7 @@ let doorTransitionSeq = 0;
 let fountainLineIdx = 0;
 let flowerLineIdx = 0;
 let swingLineIdx = 0;
+let picnicLineIdx = 0;
 let chickenLineIdx = 0;
 let catLineIdx = 0;
 let emoteSeq = 0;
@@ -192,6 +259,7 @@ export const useGame = create<GameState>()(
       doorTransition: null,
       bedroomDoorOpen: false,
       ridingSwing: false,
+      sittingPicnic: false,
       modal: 'intro',
       dialogue: null,
       toast: null,
@@ -204,6 +272,10 @@ export const useGame = create<GameState>()(
       fountainSplashSeq: 0,
       flowerPetalSeq: 0,
       swingSeq: 0,
+      picnicSeq: 0,
+      lanternSeq: 0,
+      cakeSeq: 0,
+      stripSeq: 0,
       fireworkSeq: 0,
       chickenPetSeq: 0,
       catPetSeq: 0,
@@ -271,6 +343,19 @@ export const useGame = create<GameState>()(
               : 'Malam Berkunang-kunang';
         get().showToast(`Suasana taman: ${label}`);
       },
+      cycleWeather: () => {
+        const order: WeatherMode[] = ['clear', 'sakura', 'rain'];
+        const cur = get().weather;
+        const next = order[(order.indexOf(cur) + 1) % order.length];
+        set({ weather: next });
+        sfx.moodShift();
+        get().showToast(giftConfig.weather[next]);
+        trackActivity({
+          type: 'weather',
+          label: `Mengubah cuaca taman menjadi ${next === 'clear' ? 'Cerah' : next === 'sakura' ? 'Angin Sakura' : 'Hujan Rintik'}`,
+          step: get().step,
+        });
+      },
       launchFireworks: () => {
         const s = get();
         if (s.scene !== 'garden') {
@@ -295,6 +380,34 @@ export const useGame = create<GameState>()(
         trackActivity({
           type: 'fireworks',
           label: 'Menyalakan Kembang Api 3D di langit taman',
+          detail: s.childFollowing ? 'Bersama Nanda & Naca' : s.partnerFollowing ? 'Bersama Nanda' : undefined,
+          step: s.step,
+        });
+      },
+      launchLanterns: () => {
+        const s = get();
+        if (s.scene !== 'garden') {
+          s.showToast('Lentera langit cuma bisa dilepaskan di luar taman ya.');
+          return;
+        }
+        const wasDay = s.timeOfDay === 'day';
+        sfx.lanternRelease();
+        set((st) => ({
+          timeOfDay: wasDay ? 'night' : st.timeOfDay,
+          lanternSeq: st.lanternSeq + 1,
+        }));
+        if (wasDay) {
+          get().showToast(giftConfig.lanterns.switchedToNight);
+        } else if (s.childFollowing) {
+          get().showToast(giftConfig.lanterns.trioToast);
+        } else if (s.partnerFollowing) {
+          get().showToast(giftConfig.lanterns.partnerToast);
+        } else {
+          get().showToast(giftConfig.lanterns.soloToast);
+        }
+        trackActivity({
+          type: 'lanterns',
+          label: 'Melepaskan Lentera Langit emas di taman',
           detail: s.childFollowing ? 'Bersama Nanda & Naca' : s.partnerFollowing ? 'Bersama Nanda' : undefined,
           step: s.step,
         });
@@ -369,7 +482,7 @@ export const useGame = create<GameState>()(
         if (s.ridingSwing === on) return;
         if (on) {
           sfx.swing();
-          set((st) => ({ ridingSwing: true, swingSeq: st.swingSeq + 1, nearby: null }));
+          set((st) => ({ ridingSwing: true, sittingPicnic: false, swingSeq: st.swingSeq + 1, nearby: null }));
           if (s.childFollowing) {
             get().showToast(giftConfig.swing.trioToast);
           } else if (s.partnerFollowing) {
@@ -389,6 +502,85 @@ export const useGame = create<GameState>()(
           sfx.click();
           set({ ridingSwing: false });
         }
+      },
+
+      setSittingPicnic: (on) => {
+        const s = get();
+        if (s.sittingPicnic === on) return;
+        if (on) {
+          sfx.chime();
+          set((st) => ({ sittingPicnic: true, ridingSwing: false, picnicSeq: st.picnicSeq + 1, nearby: null }));
+          if (s.childFollowing) {
+            get().showToast(giftConfig.picnic.trioToast);
+          } else if (s.partnerFollowing) {
+            get().showToast(giftConfig.picnic.partnerToast);
+          } else {
+            const list = giftConfig.picnic.soloLines;
+            get().showToast(list[picnicLineIdx % list.length]);
+            picnicLineIdx += 1;
+          }
+          trackActivity({
+            type: 'picnic',
+            label: 'Duduk piknik di sisi barat rumah dekat kincir angin',
+            detail: s.childFollowing ? 'Bersama Nanda & Naca' : s.partnerFollowing ? 'Bersama Nanda' : undefined,
+            step: s.step,
+          });
+        } else {
+          sfx.click();
+          set({ sittingPicnic: false });
+        }
+      },
+
+      setPlayerOutfit: (outfit) => {
+        sfx.outfitSwap();
+        set({ playerOutfit: outfit });
+        const name = outfit === 'ivory' ? 'Serba Putih Gading' : outfit === 'pink' ? 'Sakura Pink' : 'Sage & Krem';
+        get().showToast(`Outfit diganti ke ${name}!`);
+        trackActivity({ type: 'wardrobe', label: `Mengganti baju menjadi ${name}`, step: get().step });
+      },
+
+      setWearCrown: (on) => {
+        sfx.outfitSwap();
+        set({ wearCrown: on });
+        get().showToast(on ? 'Mahkota ulang tahun terpasang manis!' : 'Mahkota ulang tahun dilepas.');
+      },
+
+      setCakeDesign: (design) => {
+        sfx.cakeDecorate();
+        set((st) => ({ cakeDesign: design, cakeSeq: st.cakeSeq + 1 }));
+        get().showToast(giftConfig.cakeStudio.savedToast);
+        trackActivity({
+          type: 'cake',
+          label: `Menghias kue ulang tahun (${design.topping})`,
+          detail: design.label || undefined,
+          step: get().step,
+        });
+      },
+
+      savePhotoboothStrip: (dataUrl, label) => {
+        const entry: SavedStrip = {
+          id: `strip-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          dataUrl,
+          label,
+          createdAt: new Intl.DateTimeFormat('id-ID', {
+            day: 'numeric',
+            month: 'short',
+            hour: '2-digit',
+            minute: '2-digit',
+          }).format(new Date()),
+        };
+        set((st) => ({
+          savedStrips: [entry, ...st.savedStrips].slice(0, 5),
+          stripSeq: st.stripSeq + 1,
+        }));
+      },
+
+      deletePhotoboothStrip: (id) => {
+        sfx.click();
+        set((st) => ({
+          savedStrips: st.savedStrips.filter((item) => item.id !== id),
+          stripSeq: st.stripSeq + 1,
+        }));
       },
 
       labelFor: (id) => {
@@ -420,6 +612,10 @@ export const useGame = create<GameState>()(
             return 'Hirup Wangi Bunga';
           case 'swing':
             return s.ridingSwing ? 'Turun dari Ayunan' : 'Main Ayunan';
+          case 'picnic':
+            return s.sittingPicnic ? 'Bangun dari Piknik' : 'Duduk Piknik';
+          case 'lanterns':
+            return 'Lepas Lentera Langit';
           case 'campfire':
             return 'Hangatkan Diri';
           case 'windmill':
@@ -447,9 +643,13 @@ export const useGame = create<GameState>()(
           case 'vanity':
             return 'Ngaca di Cermin';
           case 'wardrobe':
-            return 'Lihat Lemari';
+            return 'Buka Lemari Baju';
           case 'playcorner':
             return `Sudut Main ${giftConfig.child.name}`;
+          case 'kitchen_cake':
+            return 'Hias Kue Ulang Tahun';
+          case 'polaroid_wall':
+            return 'Lihat Galeri Polaroid';
         }
       },
 
@@ -589,6 +789,14 @@ export const useGame = create<GameState>()(
             s.setRidingSwing(!s.ridingSwing);
             return;
           }
+          case 'picnic': {
+            s.setSittingPicnic(!s.sittingPicnic);
+            return;
+          }
+          case 'lanterns': {
+            s.launchLanterns();
+            return;
+          }
           case 'campfire':
             sfx.fire();
             if (s.partnerFollowing) {
@@ -721,12 +929,17 @@ export const useGame = create<GameState>()(
             s.showToast(s.partnerFollowing ? cfg.flavor.vanityPartner : cfg.flavor.vanity);
             return;
           case 'wardrobe':
-            sfx.click();
-            s.showToast(cfg.flavor.wardrobe);
+            s.openModal('wardrobe');
             return;
           case 'playcorner':
             sfx.click();
             s.showToast(s.childFollowing ? cfg.flavor.playcornerChild : cfg.flavor.playcorner);
+            return;
+          case 'kitchen_cake':
+            s.openModal('cake');
+            return;
+          case 'polaroid_wall':
+            s.openModal('polaroids');
             return;
         }
       },
@@ -843,6 +1056,7 @@ export const useGame = create<GameState>()(
           doorTransition: null,
           bedroomDoorOpen: false,
           ridingSwing: false,
+          sittingPicnic: false,
           laptopTab: 'letter',
           resetToken: s.resetToken + 1,
         }));
@@ -860,6 +1074,11 @@ export const useGame = create<GameState>()(
         partnerFollowing: s.partnerFollowing,
         childFollowing: s.childFollowing,
         timeOfDay: s.timeOfDay,
+        weather: s.weather,
+        playerOutfit: s.playerOutfit,
+        wearCrown: s.wearCrown,
+        cakeDesign: s.cakeDesign,
+        savedStrips: s.savedStrips,
         wishText: s.wishText,
         replyText: s.replyText,
         replyMood: s.replyMood,

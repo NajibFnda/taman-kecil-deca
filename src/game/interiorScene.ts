@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { giftConfig } from '../config/giftConfig';
-import type { TimeOfDay } from '../state/gameStore';
+import type { CakeDesign, SavedStrip, TimeOfDay } from '../state/gameStore';
 import { EmoteBubbleManager } from './emoteBubbles';
 import { placeModel } from './modelLoader';
 import { createCharacterSheet, createExclaimCanvas } from './pixelSprites';
@@ -46,6 +46,10 @@ export function buildInteriorWorld(
   getCatPetSeq: () => number,
   getBedroomDoorOpen: () => boolean,
   getTimeOfDay: () => TimeOfDay,
+  getCakeDesign: () => CakeDesign,
+  getCakeSeq: () => number,
+  getSavedStrips: () => SavedStrip[],
+  getStripSeq: () => number,
 ): World {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color('#271b16');
@@ -450,11 +454,105 @@ export function buildInteriorWorld(
     false,
     tableGroup,
   );
-  addMesh(new THREE.CylinderGeometry(0.28, 0.28, 0.04, 14), porcelain, 0.38, 0.7, -0.1, false, true, tableGroup);
-  addMesh(new THREE.CylinderGeometry(0.22, 0.22, 0.2, 14), stdMat('#9b533f', 0.8), 0.38, 0.82, -0.1, true, false, tableGroup);
-  addMesh(new THREE.CylinderGeometry(0.23, 0.23, 0.06, 14), stdMat('#faf3e8', 0.7), 0.38, 0.92, -0.1, false, false, tableGroup);
-  addMesh(new THREE.CylinderGeometry(0.025, 0.025, 0.22, 8), stdMat('#f4d35e', 0.6), 0.38, 1.06, -0.1, false, false, tableGroup);
-  addMesh(new THREE.SphereGeometry(0.045, 8, 8), stdMat('#ffbb44', 0.3, '#ffaa22', 1.2), 0.38, 1.2, -0.1, false, false, tableGroup);
+  // Helper kue ulang tahun 3D dinamis yang ikut berubah warna, lelehan, topping & lilin sesuai kreasi di Dapur!
+  const liveCakeUpdaters: ((d: CakeDesign) => void)[] = [];
+  const createLiveCake = (parent: THREE.Object3D, x: number, y: number, z: number, scale = 1) => {
+    const cg = new THREE.Group();
+    cg.position.set(x, y, z);
+    cg.scale.setScalar(scale);
+    parent.add(cg);
+
+    const frostingMat = track(new THREE.MeshStandardMaterial({ color: '#ffd2e4', roughness: 0.72 }));
+    const dripMat = track(new THREE.MeshStandardMaterial({ color: '#ff7db4', roughness: 0.55 }));
+    const candleMat = track(new THREE.MeshStandardMaterial({ color: '#f7d55e', roughness: 0.5 }));
+    const flameMat = stdMat('#ffbb44', 0.3, '#ffaa22', 1.3);
+
+    // Piring porselen + bodi kue + lapisan lelehan krim atas
+    addMesh(new THREE.CylinderGeometry(0.3, 0.28, 0.04, 16), porcelain, 0, 0.02, 0, false, true, cg);
+    addMesh(new THREE.CylinderGeometry(0.24, 0.24, 0.22, 16), frostingMat, 0, 0.14, 0, true, false, cg);
+    addMesh(new THREE.CylinderGeometry(0.25, 0.25, 0.06, 16), dripMat, 0, 0.24, 0, false, false, cg);
+
+    // Tiga lilin ulang tahun mungil menyala hangat
+    for (const [cx, cz] of [[-0.07, -0.04], [0.07, -0.04], [0, 0.06]]) {
+      addMesh(new THREE.CylinderGeometry(0.018, 0.018, 0.18, 8), candleMat, cx, 0.35, cz, false, false, cg);
+      addMesh(new THREE.SphereGeometry(0.032, 8, 8), flameMat, cx, 0.46, cz, false, false, cg);
+    }
+
+    // Grup topping dinamis (stroberi / sakura pink / bintang emas / choco sprinkles)
+    const toppingGroup = new THREE.Group();
+    cg.add(toppingGroup);
+
+    const rebuildToppings = (d: CakeDesign) => {
+      frostingMat.color.set(d.frosting);
+      dripMat.color.set(d.drip);
+      candleMat.color.set(d.candleColor);
+      while (toppingGroup.children.length > 0) {
+        const ch = toppingGroup.children[0];
+        toppingGroup.remove(ch);
+      }
+      const count = 6;
+      for (let i = 0; i < count; i++) {
+        const ang = (i / count) * Math.PI * 2;
+        const tx = Math.cos(ang) * 0.17;
+        const tz = Math.sin(ang) * 0.17;
+        if (d.topping === 'strawberry') {
+          addMesh(new THREE.ConeGeometry(0.038, 0.07, 7), stdMat('#e03b4d', 0.45), tx, 0.295, tz, false, false, toppingGroup);
+          addMesh(new THREE.SphereGeometry(0.022, 6, 6), stdMat('#3d8c40', 0.8), tx, 0.325, tz, false, false, toppingGroup);
+        } else if (d.topping === 'sakura') {
+          addMesh(new THREE.SphereGeometry(0.038, 7, 7), stdMat(i % 2 === 0 ? '#ff82ce' : '#ffc2e8', 0.55), tx, 0.29, tz, false, false, toppingGroup);
+        } else if (d.topping === 'stars') {
+          addMesh(new THREE.OctahedronGeometry(0.038, 0), stdMat('#f7d55e', 0.35, '#ffcf54', 0.5), tx, 0.3, tz, false, false, toppingGroup);
+        } else {
+          addMesh(new THREE.SphereGeometry(0.034, 7, 7), stdMat(i % 2 === 0 ? '#5c3322' : '#ff94c8', 0.5), tx, 0.288, tz, false, false, toppingGroup);
+        }
+      }
+    };
+    rebuildToppings(getCakeDesign());
+    liveCakeUpdaters.push(rebuildToppings);
+    return cg;
+  };
+
+  // Kue ulang tahun dinamis di meja kopi ruang tamu
+  createLiveCake(tableGroup, 0.38, 0.68, -0.1, 1.0);
+
+  // ------------------------------------------------------------------
+  // 4b. Sudut Dapur Hangat & Meja Hias Kue Ulang Tahun (Utara-Timur Ruang Tamu)
+  // ------------------------------------------------------------------
+  const kitchenGroup = new THREE.Group();
+  kitchenGroup.position.set(3.55, 0, -4.35);
+  scene.add(kitchenGroup);
+  const kitchenHit = addBox(2.65, 1.5, 1.05, invisibleHitMat, 0, 0.75, 0, false, false, kitchenGroup);
+  // Kabinet dapur krem hangat + papan kayu countertop
+  addBox(2.55, 0.86, 0.9, stdMat('#f4ede0', 0.86), 0, 0.43, 0, true, true, kitchenGroup);
+  addBox(2.66, 0.09, 0.98, stdMat('#9c663d', 0.74), 0, 0.9, 0, true, true, kitchenGroup);
+  for (const dx of [-0.78, 0, 0.78]) {
+    addBox(0.68, 0.64, 0.04, stdMat('#e4d8c3', 0.88), dx, 0.43, 0.46, false, false, kitchenGroup);
+    addMesh(new THREE.SphereGeometry(0.035, 8, 8), brassMat, dx + 0.22, 0.46, 0.49, false, false, kitchenGroup);
+  }
+  // Mangkuk adonan pink + toples tepung + pengocok di sisi kiri meja dapur
+  addMesh(new THREE.CylinderGeometry(0.18, 0.12, 0.14, 12), stdMat('#ff9bd2', 0.55), -0.82, 1.01, 0.06, true, false, kitchenGroup);
+  addMesh(new THREE.CylinderGeometry(0.1, 0.1, 0.24, 10), porcelain, -0.52, 1.06, -0.18, true, false, kitchenGroup);
+  addMesh(new THREE.CylinderGeometry(0.11, 0.11, 0.05, 10), woodWarm, -0.52, 1.19, -0.18, false, false, kitchenGroup);
+  // Alas putar kue + Kue Ulang Tahun kustom Deca (lebih besar di meja dapur!)
+  addMesh(new THREE.CylinderGeometry(0.12, 0.18, 0.1, 12), porcelain, 0.05, 0.99, 0.02, false, true, kitchenGroup);
+  createLiveCake(kitchenGroup, 0.05, 1.04, 0.02, 1.22);
+  // Tanaman herba kecil & cangkir di sisi kanan meja dapur
+  placeModel(
+    kitchenGroup,
+    '/models/furniture/plantSmall1.glb',
+    { x: 0.92, y: 0.94, z: -0.12, targetHeight: 0.48, recolor: { wood: '#b86446', plant: '#3f7d43' } },
+    isDisposed,
+  );
+  addMesh(new THREE.CylinderGeometry(0.075, 0.06, 0.11, 10), stdMat('#ffd2e4', 0.45), 0.72, 1.0, 0.2, false, false, kitchenGroup);
+
+  colliders.push(boxAt(3.55, -4.35, 2.66, 1.02));
+  interactables.push({
+    id: 'kitchen_cake',
+    pos: new THREE.Vector3(3.55, 0, -3.55),
+    radius: 2.25,
+    markerHeight: 1.9,
+    hit: [kitchenHit, kitchenGroup],
+  });
 
   colliders.push(boxAt(-2.5, 0.95, 1.95, 1.25));
   interactables.push({
@@ -622,6 +720,80 @@ export function buildInteriorWorld(
       addBox(0.76, 0.02, 0.02, fairyCordMat, fx + 0.38, fy + 0.04, -14.55, false, false);
     }
   }
+
+  // 6a-2. Tali Foto Polaroid Hidup di Dinding Kamar Tidur (di atas sandaran kasur, di bawah lampu peri!)
+  const polaroidGroup = new THREE.Group();
+  polaroidGroup.position.set(-3.45, 2.75, -14.52);
+  scene.add(polaroidGroup);
+  addBox(3.5, 0.028, 0.02, stdMat('#6e4e35', 0.9), 0, 0.46, 0, false, false, polaroidGroup);
+  const polaroidSlots: {
+    photoMesh: THREE.Mesh;
+    mat: THREE.MeshBasicMaterial;
+    ownedTex: THREE.Texture | null;
+  }[] = [];
+  const slotX = [-1.26, -0.42, 0.42, 1.26];
+  for (let i = 0; i < 4; i++) {
+    const holder = new THREE.Group();
+    holder.position.set(slotX[i], 0.02, 0.02);
+    holder.rotation.z = (i % 2 === 0 ? 1 : -1) * 0.06;
+    polaroidGroup.add(holder);
+    // Penjepit kayu mungil
+    addBox(0.07, 0.14, 0.06, woodWarm, 0, 0.46, 0.02, false, false, holder);
+    // Bingkai putih polaroid + kanvas foto strip
+    addBox(0.62, 0.92, 0.03, stdMat('#faf5ea', 0.8), 0, 0, 0, false, false, holder);
+    const pMat = track(new THREE.MeshBasicMaterial({ map: tex.polaroidPlaceholder }));
+    const pMesh = addBox(0.54, 0.84, 0.035, pMat, 0, 0, 0.008, false, false, holder);
+    polaroidSlots.push({ photoMesh: pMesh, mat: pMat, ownedTex: null });
+  }
+  const polaroidHit = addBox(3.6, 1.4, 0.6, invisibleHitMat, -3.45, 2.75, -14.35, false, false);
+  interactables.push({
+    id: 'polaroid_wall',
+    pos: new THREE.Vector3(-5.45, 0, -11.55),
+    radius: 2.25,
+    markerHeight: 2.6,
+    hit: [polaroidHit, polaroidGroup],
+  });
+
+  const refreshPolaroidWall = () => {
+    const strips = getSavedStrips();
+    for (let i = 0; i < polaroidSlots.length; i++) {
+      const slot = polaroidSlots[i];
+      const item = strips[i];
+      if (!item) {
+        if (slot.ownedTex) {
+          slot.ownedTex.dispose();
+          slot.ownedTex = null;
+        }
+        slot.mat.map = tex.polaroidPlaceholder;
+        slot.mat.needsUpdate = true;
+        continue;
+      }
+      const img = new Image();
+      img.onload = () => {
+        if (isDisposed()) return;
+        const c = document.createElement('canvas');
+        c.width = 256;
+        c.height = 384;
+        const ctx = c.getContext('2d');
+        if (!ctx) return;
+        ctx.fillStyle = '#faf5ea';
+        ctx.fillRect(0, 0, c.width, c.height);
+        const s = Math.min((c.width - 16) / img.width, (c.height - 16) / img.height);
+        const dw = img.width * s;
+        const dh = img.height * s;
+        ctx.drawImage(img, (c.width - dw) / 2, (c.height - dh) / 2, dw, dh);
+        const nt = smoothTexture(c, false);
+        if (slot.ownedTex) slot.ownedTex.dispose();
+        slot.ownedTex = nt;
+        slot.mat.map = nt;
+        slot.mat.needsUpdate = true;
+      };
+      img.src = item.dataUrl;
+    }
+  };
+  refreshPolaroidWall();
+  let lastCakeSeq = getCakeSeq();
+  let lastStripSeq = getStripSeq();
 
   // 6b. Kasur Besar Hangat dengan Selimut Sage & Boneka Beruang
   const bedGroup = new THREE.Group();
@@ -979,6 +1151,19 @@ export function buildInteriorWorld(
     const targetStarAlpha = tod === 'night' ? 0.92 : tod === 'sunset' ? 0.25 : 0;
     windowStarsMat.opacity += (targetStarAlpha - windowStarsMat.opacity) * Math.min(1, animDt * 3.5);
 
+    // Sinkronkan kue 3D & tali foto Polaroid kamar tidur secara otomatis saat diperbarui
+    const cCakeSeq = getCakeSeq();
+    if (cCakeSeq !== lastCakeSeq) {
+      lastCakeSeq = cCakeSeq;
+      const design = getCakeDesign();
+      liveCakeUpdaters.forEach((fn) => fn(design));
+    }
+    const cStripSeq = getStripSeq();
+    if (cStripSeq !== lastStripSeq) {
+      lastStripSeq = cStripSeq;
+      refreshPolaroidWall();
+    }
+
     // Animasi halus engsel pintu kamar tidur (berayun terbuka/tertutup 104 derajat!)
     const doorOpen = getBedroomDoorOpen();
     const doorTarget = doorOpen ? 1 : 0;
@@ -1113,6 +1298,7 @@ export function buildInteriorWorld(
     dispose: () => {
       disposed = true;
       catEmotes.dispose();
+      polaroidSlots.forEach((s) => s.ownedTex?.dispose());
       catSpr.tex.dispose();
       catSpr.sprite.material.dispose();
       partnerSpr.tex.dispose();

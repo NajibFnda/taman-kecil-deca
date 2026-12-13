@@ -57,6 +57,11 @@ export interface World {
     dismountPos: { x: number; z: number };
     boost: () => void;
   };
+  /** Opsional: titik duduk & titik bangun tikar piknik di sisi barat rumah. */
+  picnicRig?: {
+    seats: { x: number; y: number; z: number }[];
+    dismountPos: { x: number; z: number };
+  };
   update: (dt: number, t: number, player: THREE.Vector3) => void;
   dispose: () => void;
 }

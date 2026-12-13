@@ -459,6 +459,58 @@ export function makeTextures() {
     false,
   );
 
+  // Tikar piknik kotak-kotak gingham pastel pink-krem hangat
+  const picnicBlanket = smoothTexture(
+    makeCanvas(192, 160, (ctx) => {
+      ctx.fillStyle = '#fff9f2';
+      ctx.fillRect(0, 0, 192, 160);
+      const cell = 16;
+      for (let y = 8; y < 152; y += cell) {
+        for (let x = 8; x < 184; x += cell) {
+          const r = Math.floor((y - 8) / cell);
+          const c = Math.floor((x - 8) / cell);
+          if (r % 2 === 0 && c % 2 === 0) ctx.fillStyle = '#f2a4be';
+          else if (r % 2 === 0 || c % 2 === 0) ctx.fillStyle = '#f9d6e2';
+          else ctx.fillStyle = '#fffaf3';
+          ctx.fillRect(x, y, cell, cell);
+        }
+      }
+      ctx.strokeStyle = '#d97a9b';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(8, 8, 176, 144);
+    }),
+    false,
+  );
+
+  // Kartu polaroid contoh untuk dinding kamar sebelum Deca foto di Photobooth
+  const polaroidPlaceholder = smoothTexture(
+    makeCanvas(128, 176, (ctx) => {
+      ctx.fillStyle = '#faf5ea';
+      ctx.fillRect(0, 0, 128, 176);
+      ctx.strokeStyle = '#d8cbb4';
+      ctx.lineWidth = 4;
+      ctx.strokeRect(2, 2, 124, 172);
+      const g = ctx.createLinearGradient(0, 12, 0, 134);
+      g.addColorStop(0, '#ffd4e8');
+      g.addColorStop(1, '#fff3da');
+      ctx.fillStyle = g;
+      ctx.fillRect(12, 12, 104, 118);
+      // Hati mungil di tengah polaroid
+      ctx.fillStyle = '#e06284';
+      ctx.beginPath();
+      ctx.arc(56, 66, 10, 0, Math.PI * 2);
+      ctx.arc(72, 66, 10, 0, Math.PI * 2);
+      ctx.lineTo(64, 86);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#6e5a4b';
+      ctx.font = 'bold 11px monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText('PHOTOBOOTH', 64, 152);
+    }),
+    false,
+  );
+
   // Karpet motif geometris terakota-teal berumbai halus
   const rug = smoothTexture(
     makeCanvas(256, 176, (ctx) => {
@@ -681,6 +733,8 @@ export function makeTextures() {
     nacaDrawing,
     bedroomArt,
     roomPlaque,
+    picnicBlanket,
+    polaroidPlaceholder,
     awning,
     arcadeAwning,
     arcadeScreen,

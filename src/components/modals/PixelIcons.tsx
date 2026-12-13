@@ -311,3 +311,53 @@ export function LockIcon({ className = '', size = 18 }: IconProps) {
     </svg>
   );
 }
+
+export function LanternIcon({ className = '', size = 18 }: IconProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 16 16" shapeRendering="crispEdges" aria-hidden="true" className={className}>
+      <rect x="5" y="2" width="6" height="1" fill="#2b2118" />
+      <rect x="4" y="3" width="8" height="8" fill="#2b2118" />
+      <rect x="5" y="3" width="6" height="7" fill="#ffba49" />
+      <rect x="6" y="4" width="4" height="5" fill="#ffe694" />
+      <rect x="7" y="6" width="2" height="2" fill="#fffaf0" />
+      <rect x="5" y="11" width="6" height="1" fill="#7a4522" />
+      <rect x="7" y="12" width="2" height="2" fill="#ff9e36" />
+    </svg>
+  );
+}
+
+export function WeatherIcon({ mode, className = '', size = 18 }: IconProps & { mode: 'clear' | 'sakura' | 'rain' }) {
+  if (mode === 'sakura') {
+    return (
+      <svg width={size} height={size} viewBox="0 0 16 16" shapeRendering="crispEdges" aria-hidden="true" className={className}>
+        <rect x="6" y="2" width="4" height="3" fill="#ff85cf" />
+        <rect x="2" y="6" width="4" height="3" fill="#ff85cf" />
+        <rect x="10" y="6" width="4" height="3" fill="#ff85cf" />
+        <rect x="4" y="10" width="3" height="4" fill="#ffb8e5" />
+        <rect x="9" y="10" width="3" height="4" fill="#ffb8e5" />
+        <rect x="6" y="6" width="4" height="4" fill="#ffe680" />
+      </svg>
+    );
+  }
+  if (mode === 'rain') {
+    return (
+      <svg width={size} height={size} viewBox="0 0 16 16" shapeRendering="crispEdges" aria-hidden="true" className={className}>
+        <rect x="4" y="3" width="8" height="2" fill="#2b2118" />
+        <rect x="2" y="5" width="12" height="4" fill="#2b2118" />
+        <rect x="4" y="4" width="8" height="4" fill="#9bc2db" />
+        <rect x="3" y="6" width="10" height="2" fill="#d3e9f7" />
+        <rect x="4" y="11" width="2" height="3" fill="#4fa3d1" />
+        <rect x="8" y="10" width="2" height="3" fill="#4fa3d1" />
+        <rect x="11" y="12" width="2" height="2" fill="#4fa3d1" />
+      </svg>
+    );
+  }
+  return (
+    <svg width={size} height={size} viewBox="0 0 16 16" shapeRendering="crispEdges" aria-hidden="true" className={className}>
+      <rect x="5" y="4" width="6" height="6" fill="#f7d55e" />
+      <rect x="3" y="8" width="10" height="4" fill="#2b2118" />
+      <rect x="4" y="9" width="8" height="2" fill="#fffaf0" />
+      <rect x="6" y="7" width="4" height="2" fill="#fffaf0" />
+    </svg>
+  );
+}

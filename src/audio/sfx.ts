@@ -3,6 +3,9 @@
 let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
 let enabled = true;
+let rainSrc: AudioBufferSourceNode | null = null;
+let rainGain: GainNode | null = null;
+let rainWanted = false;
 
 export function getAudioCtx(): AudioContext | null {
   if (typeof window === 'undefined') return null;
@@ -20,11 +23,69 @@ export function getAudioCtx(): AudioContext | null {
 /** Dipanggil dari aksi pengguna (klik) agar browser mengizinkan audio. */
 export function initAudio() {
   const c = getAudioCtx();
-  if (c && c.state === 'suspended') void c.resume();
+  if (c && c.state === 'suspended') {
+    void c.resume().then(() => syncRainAmbience());
+  } else {
+    syncRainAmbience();
+  }
 }
 
 export function setSfxEnabled(on: boolean) {
   enabled = on;
+  syncRainAmbience();
+}
+
+function syncRainAmbience() {
+  const active = enabled && rainWanted;
+  const c = ctx;
+  if (!active) {
+    if (rainGain && c) {
+      const now = c.currentTime;
+      rainGain.gain.cancelScheduledValues(now);
+      rainGain.gain.setTargetAtTime(0.0001, now, 0.16);
+    }
+    return;
+  }
+  if (!c || !master || c.state !== 'running') return;
+  if (!rainSrc || !rainGain) {
+    // Buffer derau hujan rintik hangat berulang mulus (2.5 detik)
+    const len = Math.floor(c.sampleRate * 2.5);
+    const buf = c.createBuffer(1, len, c.sampleRate);
+    const data = buf.getChannelData(0);
+    let b0 = 0;
+    let b1 = 0;
+    let b2 = 0;
+    for (let i = 0; i < len; i++) {
+      const w = Math.random() * 2 - 1;
+      b0 = 0.997 * b0 + w * 0.029;
+      b1 = 0.985 * b1 + w * 0.032;
+      b2 = 0.95 * b2 + w * 0.048;
+      // Tambah rintik tetes lembut acak
+      const drop = Math.random() < 0.0025 ? (Math.random() * 2 - 1) * 0.45 : 0;
+      data[i] = Math.max(-1, Math.min(1, (b0 + b1 + b2) * 1.4 + drop));
+    }
+    const src = c.createBufferSource();
+    src.buffer = buf;
+    src.loop = true;
+    const lp = c.createBiquadFilter();
+    lp.type = 'bandpass';
+    lp.frequency.value = 1150;
+    lp.Q.value = 0.55;
+    const g = c.createGain();
+    g.gain.value = 0.0001;
+    src.connect(lp).connect(g).connect(master);
+    src.start();
+    rainSrc = src;
+    rainGain = g;
+  }
+  const now = c.currentTime;
+  rainGain.gain.cancelScheduledValues(now);
+  rainGain.gain.setTargetAtTime(0.11, now, 0.25);
+}
+
+export function setRainAmbience(on: boolean) {
+  rainWanted = on;
+  syncRainAmbience();
 }
 
 interface ToneOpts {
@@ -205,6 +266,25 @@ export const sfx = {
     tone({ freq: 240, dur: 0.22, type: 'triangle', vol: 0.06, slideTo: 310 });
     tone({ freq: N(79), dur: 0.14, type: 'sine', vol: 0.08, delay: 0.08 });
     tone({ freq: N(84), dur: 0.18, type: 'sine', vol: 0.08, delay: 0.16 });
+  },
+  // Lentera langit emas dilepaskan pelan ke langit malam
+  lanternRelease: () => {
+    noise(0.32, 0.05, 0, 1200);
+    [69, 72, 76, 81, 84, 88].forEach((m, i) =>
+      tone({ freq: N(m), dur: 0.42, type: 'sine', vol: 0.075, delay: i * 0.085, attack: 0.03 }),
+    );
+  },
+  // Ganti baju / mahkota di lemari
+  outfitSwap: () => {
+    noise(0.12, 0.06, 0, 2200);
+    tone({ freq: N(81), dur: 0.1, type: 'triangle', vol: 0.09, delay: 0.05 });
+    tone({ freq: N(88), dur: 0.16, type: 'triangle', vol: 0.09, delay: 0.12 });
+  },
+  // Hias kue ulang tahun
+  cakeDecorate: () => {
+    tone({ freq: N(84), dur: 0.08, type: 'sine', vol: 0.09 });
+    tone({ freq: N(88), dur: 0.1, type: 'sine', vol: 0.09, delay: 0.06 });
+    tone({ freq: N(91), dur: 0.16, type: 'triangle', vol: 0.09, delay: 0.12 });
   },
   catchGood: () => {
     [76, 81, 84, 88, 93].forEach((m, i) =>

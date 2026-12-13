@@ -427,6 +427,9 @@ export function PhotoboothApp({ onClose }: PhotoboothAppProps) {
   holdPhoneRef.current = holdPhone;
   const userPickedPose = useRef(false);
   const timersRef = useRef<number[]>([]);
+  const lastSavedStripKey = useRef<string>('');
+  const savePhotoboothStrip = useGame((s) => s.savePhotoboothStrip);
+  const showToast = useGame((s) => s.showToast);
 
   const reducedMotion =
     typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -692,8 +695,28 @@ export function PhotoboothApp({ onClose }: PhotoboothAppProps) {
       );
       ctx.font = '600 13px "Plus Jakarta Sans", sans-serif';
       ctx.fillText(dateStr, totalW / 2, totalH - 18);
+
+      // Simpan otomatis versi ringan ke tali foto Polaroid di dinding Kamar Tidur (1x per sesi jepretan)
+      const sig = `${shots[0]?.slice(-24) ?? ''}:${shots[2]?.slice(-24) ?? ''}`;
+      if (sig && sig !== lastSavedStripKey.current) {
+        lastSavedStripKey.current = sig;
+        const thumb = document.createElement('canvas');
+        thumb.width = 240;
+        thumb.height = Math.round((totalH / totalW) * 240);
+        const tctx = thumb.getContext('2d');
+        if (tctx) {
+          tctx.drawImage(c, 0, 0, thumb.width, thumb.height);
+          const label = isTrio
+            ? 'Foto Bertiga • Deca, Naca & Nanda'
+            : isDuo
+              ? 'Foto Berdua • Deca & Nanda'
+              : 'Foto Solo • Deca';
+          savePhotoboothStrip(thumb.toDataURL('image/jpeg', 0.82), label);
+          showToast(giftConfig.polaroidWall.savedToast);
+        }
+      }
     });
-  }, [step, shots, frameColor, isDuo, isTrio]);
+  }, [step, shots, frameColor, isDuo, isTrio, savePhotoboothStrip, showToast]);
 
   const cancelCapture = () => {
     clearTimers();

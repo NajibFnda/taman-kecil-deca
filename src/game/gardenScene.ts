@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { sfx } from '../audio/sfx';
 import { giftConfig } from '../config/giftConfig';
-import type { TimeOfDay } from '../state/gameStore';
+import type { TimeOfDay, WeatherMode } from '../state/gameStore';
 import { EmoteBubbleManager } from './emoteBubbles';
 import { placeModel } from './modelLoader';
 import { createCharacterSheet, createChickenSheet, createExclaimCanvas } from './pixelSprites';
@@ -114,6 +114,22 @@ interface FloatingPetal {
   duration: number;
 }
 
+interface SkyLantern {
+  group: THREE.Group;
+  mat: THREE.MeshStandardMaterial;
+  delay: number;
+  launched: boolean;
+  x: number;
+  y: number;
+  z: number;
+  vy: number;
+  driftX: number;
+  driftZ: number;
+  phase: number;
+  age: number;
+  duration: number;
+}
+
 /**
  * Taman Kecil 2.5D Luas (area jelajah 41x44m di tengah lembah hutan 88x92m):
  * - Zona 1 (Selatan): Gerbang taman bunga, kotak surat, area api unggun piknik (timur), sudut gerobak bunga (barat)
@@ -126,9 +142,12 @@ export function buildGardenWorld(
   getStep: () => number,
   getHasKey: () => boolean,
   getTimeOfDay: () => TimeOfDay,
+  getWeather: () => WeatherMode,
   getFountainSeq: () => number,
   getFlowerPetalSeq: () => number,
   getRidingSwing: () => boolean,
+  getSittingPicnic: () => boolean,
+  getLanternSeq: () => number,
   getFireworkSeq: () => number,
   getChickenPetSeq: () => number,
 ): World {
@@ -1394,8 +1413,234 @@ export function buildGardenWorld(
 
   placeModel(scene, '/models/town/cart.glb', { x: -10.5, y: 1.2, z: -14.2, rotY: 0.55, targetHeight: 1.4 }, isDisposed);
   colliders.push(boxAt(-10.5, -14.2, 1.7, 1.7));
-  placeModel(scene, '/models/town/stall-bench.glb', { x: -10.8, y: 1.2, z: -7.6, rotY: Math.PI / 2, targetHeight: 0.68 }, isDisposed);
-  colliders.push(boxAt(-10.8, -7.6, 1.8, 0.7));
+  placeModel(scene, '/models/town/stall-bench.glb', { x: -10.8, y: 1.2, z: -7.2, rotY: Math.PI / 2, targetHeight: 0.68 }, isDisposed);
+  colliders.push(boxAt(-10.8, -7.2, 1.8, 0.7));
+
+  // ------------------------------------------------------------------
+  // 4d. Spot Piknik Romantis & Pos Lentera Langit di Sisi Barat Rumah (Dekat Kincir Angin)
+  // ------------------------------------------------------------------
+  const PX = -13.1;
+  const PY = 1.2;
+  const PZ = -10.55;
+  const picnicGroup = new THREE.Group();
+  picnicGroup.position.set(PX, PY, PZ);
+  scene.add(picnicGroup);
+
+  const blanketMat = track(new THREE.MeshStandardMaterial({ map: tex.picnicBlanket, roughness: 0.94 }));
+  const blanketMesh = addBox(3.5, 0.05, 2.75, blanketMat, 0, 0.028, 0, false, true, picnicGroup);
+  walkables.push(blanketMesh);
+
+  // Tiga bantal duduk empuk di atas tikar piknik (Deca, Naca, Nanda!)
+  addBox(0.68, 0.12, 0.62, stdMat('#ffd2e8', 0.9), -0.82, 0.09, -0.35, false, true, picnicGroup);
+  addBox(0.64, 0.12, 0.58, stdMat('#fff6fa', 0.9), 0, 0.09, -0.38, false, true, picnicGroup);
+  addBox(0.68, 0.12, 0.62, stdMat('#c4dec9', 0.9), 0.82, 0.09, -0.35, false, true, picnicGroup);
+
+  // Keranjang piknik anyaman + teko porselen + 3 cangkir + piring buah & kue stroberi
+  const basketWood = stdMat('#a8723e', 0.85);
+  addBox(0.76, 0.42, 0.52, basketWood, -1.12, 0.24, 0.62, true, true, picnicGroup);
+  addBox(0.8, 0.08, 0.56, stdMat('#8a5a2c', 0.85), -1.12, 0.46, 0.62, true, true, picnicGroup);
+  const picnicCupMat = stdMat('#fcfaf5', 0.35);
+  addMesh(new THREE.CylinderGeometry(0.36, 0.36, 0.04, 14), picnicCupMat, 0.12, 0.07, 0.55, false, true, picnicGroup);
+  addMesh(new THREE.SphereGeometry(0.11, 8, 8), stdMat('#e0525a', 0.5), 0.0, 0.15, 0.48, false, false, picnicGroup);
+  addMesh(new THREE.SphereGeometry(0.1, 8, 8), stdMat('#f4a242', 0.5), 0.22, 0.14, 0.58, false, false, picnicGroup);
+  addMesh(new THREE.CylinderGeometry(0.14, 0.14, 0.12, 10), stdMat('#ffb8d9', 0.7), 0.12, 0.14, 0.68, false, false, picnicGroup);
+  // Teko & cangkir teh hangat
+  addMesh(new THREE.SphereGeometry(0.15, 10, 10), picnicCupMat, 0.92, 0.19, 0.52, true, false, picnicGroup);
+  for (const [cx, cz] of [[0.62, 0.72], [0.92, 0.82], [1.18, 0.68]]) {
+    addMesh(new THREE.CylinderGeometry(0.065, 0.055, 0.1, 8), picnicCupMat, cx, 0.1, cz, false, false, picnicGroup);
+  }
+  // Lentera piknik mini hangat di pojok tikar
+  const picnicLampBulbMat = track(
+    new THREE.MeshStandardMaterial({
+      color: '#fff4cc',
+      emissive: new THREE.Color('#ffcf66'),
+      emissiveIntensity: 0.45,
+      roughness: 0.3,
+    }),
+  );
+  addBox(0.24, 0.34, 0.24, trimWood, 1.28, 0.2, -0.82, true, false, picnicGroup);
+  addMesh(new THREE.SphereGeometry(0.1, 8, 8), picnicLampBulbMat, 1.28, 0.22, -0.82, false, false, picnicGroup);
+
+  const picnicHit = addBox(3.5, 0.9, 2.75, invisibleWalkMat, PX, PY + 0.45, PZ, false, false);
+  const picnicRig = {
+    seats: [
+      { x: PX, y: PY + 0.12, z: PZ - 0.36 },        // Tengah (solo / Naca saat bertiga)
+      { x: PX - 0.82, y: PY + 0.12, z: PZ - 0.34 }, // Kiri (Deca saat berdua/bertiga)
+      { x: PX + 0.82, y: PY + 0.12, z: PZ - 0.34 }, // Kanan (Nanda saat berdua/bertiga)
+    ],
+    dismountPos: { x: PX, z: PZ + 1.75 },
+  };
+  colliders.push({ ...boxAt(PX - 1.12, PZ + 0.62, 0.8, 0.6), active: () => !getSittingPicnic() });
+  interactables.push({
+    id: 'picnic',
+    pos: new THREE.Vector3(PX, PY, PZ),
+    radius: 2.75,
+    markerHeight: 1.75,
+    hit: [picnicHit, picnicGroup],
+  });
+
+  // Pos Lentera Langit Harapan (di antara jalan barat & tikar piknik)
+  const LX = -9.65;
+  const LY = 1.2;
+  const LZ = -10.85;
+  const lanternStandGroup = new THREE.Group();
+  lanternStandGroup.position.set(LX, LY, LZ);
+  scene.add(lanternStandGroup);
+  addBox(1.18, 0.72, 0.88, stdMat('#6b442b', 0.8), 0, 0.36, 0, true, true, lanternStandGroup);
+  addBox(1.26, 0.12, 0.96, stdMat('#e8b04a', 0.48), 0, 0.74, 0, true, true, lanternStandGroup);
+  const lanternSignTex = track(makeWoodSignTexture('LENTERA', '#d48b28'));
+  addBox(1.06, 0.38, 0.06, track(new THREE.MeshStandardMaterial({ map: lanternSignTex, roughness: 0.7 })), 0, 0.38, 0.46, false, false, lanternStandGroup);
+  // Tiga lentera kertas emas hangat terpajang di atas meja pos
+  const displayLanternMat = track(
+    new THREE.MeshStandardMaterial({
+      color: '#ffd98a',
+      emissive: new THREE.Color('#ffaa38'),
+      emissiveIntensity: 0.9,
+      roughness: 0.45,
+    }),
+  );
+  const displayLanterns: THREE.Mesh[] = [];
+  for (let i = 0; i < 3; i++) {
+    const lx = (i - 1) * 0.34;
+    const lm = addMesh(
+      new THREE.CylinderGeometry(0.13, 0.09, 0.28, 8),
+      displayLanternMat,
+      lx,
+      0.98 + (i === 1 ? 0.08 : 0),
+      0,
+      false,
+      false,
+      lanternStandGroup,
+    );
+    displayLanterns.push(lm);
+  }
+  const lanternStandHit = addBox(1.4, 1.5, 1.2, invisibleWalkMat, LX, LY + 0.75, LZ, false, false);
+  colliders.push(boxAt(LX, LZ, 1.32, 1.05));
+  interactables.push({
+    id: 'lanterns',
+    pos: new THREE.Vector3(LX, LY, LZ),
+    radius: 2.55,
+    markerHeight: 2.1,
+    hit: [lanternStandHit, lanternStandGroup],
+  });
+
+  // Sistem Lentera Langit Emas 3D (Sky Lanterns mengapung tenang ke langit malam!)
+  const skyLanternGeo = track(new THREE.CylinderGeometry(0.24, 0.16, 0.46, 8));
+  const skyLanternRimGeo = track(new THREE.TorusGeometry(0.15, 0.018, 6, 12));
+  skyLanternRimGeo.rotateX(Math.PI / 2);
+  const skyLanternCoreGeo = track(new THREE.SphereGeometry(0.08, 6, 6));
+  const skyLanternCoreMat = track(
+    new THREE.MeshBasicMaterial({ color: '#fff8d4' }),
+  );
+  const skyLanterns: SkyLantern[] = [];
+  const lanternSkyLight = new THREE.PointLight('#ffb95c', 0, 28, 1.6);
+  lanternSkyLight.position.set(-4, 7.5, -10);
+  scene.add(lanternSkyLight);
+  let lastLanternSeq = getLanternSeq();
+
+  const enqueueLanternRelease = (anchor: THREE.Vector3) => {
+    for (let i = 0; i < 22; i++) {
+      const grp = new THREE.Group();
+      const lMat = new THREE.MeshStandardMaterial({
+        color: i % 3 === 0 ? '#ffe09e' : '#ffcf78',
+        emissive: new THREE.Color(i % 2 === 0 ? '#ff9e36' : '#ffb84d'),
+        emissiveIntensity: 1.55,
+        transparent: true,
+        opacity: 0.96,
+        roughness: 0.5,
+      });
+      const body = new THREE.Mesh(skyLanternGeo, lMat);
+      const rim = new THREE.Mesh(skyLanternRimGeo, trimWood);
+      rim.position.y = -0.22;
+      const core = new THREE.Mesh(skyLanternCoreGeo, skyLanternCoreMat);
+      core.position.y = -0.06;
+      grp.add(body, rim, core);
+      grp.visible = false;
+      scene.add(grp);
+
+      const ang = (i / 22) * Math.PI * 2 + Math.random() * 0.5;
+      const spread = 1.2 + Math.random() * 8.5;
+      const sx = THREE.MathUtils.clamp(anchor.x + Math.cos(ang) * spread, -17.5, 17.5);
+      const sz = THREE.MathUtils.clamp(anchor.z + Math.sin(ang) * spread - 1.5, -19.5, 18.5);
+      const sy = anchor.y + 0.9 + Math.random() * 0.8;
+      skyLanterns.push({
+        group: grp,
+        mat: lMat,
+        delay: i * 0.22 + Math.random() * 0.18,
+        launched: false,
+        x: sx,
+        y: sy,
+        z: sz,
+        vy: 1.25 + Math.random() * 0.65,
+        driftX: (Math.random() - 0.35) * 0.45,
+        driftZ: (Math.random() - 0.5) * 0.35,
+        phase: Math.random() * Math.PI * 2,
+        age: 0,
+        duration: 11.5 + Math.random() * 4.5,
+      });
+    }
+  };
+
+  // ------------------------------------------------------------------
+  // 4e. Sistem Cuaca Lembut Taman (Angin Kelopak Sakura & Hujan Rintik Hangat via InstancedMesh!)
+  // ------------------------------------------------------------------
+  const SAKURA_COUNT = 120;
+  const sakuraGeo = track(new THREE.PlaneGeometry(0.18, 0.12));
+  const sakuraMat = track(
+    new THREE.MeshBasicMaterial({
+      color: '#ffffff',
+      side: THREE.DoubleSide,
+      transparent: true,
+      opacity: 0.9,
+      depthWrite: false,
+    }),
+  );
+  const sakuraInst = new THREE.InstancedMesh(sakuraGeo, sakuraMat, SAKURA_COUNT);
+  sakuraInst.frustumCulled = false;
+  sakuraInst.visible = false;
+  const sakuraData: { ox: number; oy: number; oz: number; speed: number; phase: number; spin: number }[] = [];
+  const sakuraColors = ['#ff7ec8', '#ffa4db', '#ffc7ea', '#fff4fa'];
+  const wDummy = new THREE.Object3D();
+  const wCol = new THREE.Color();
+  for (let i = 0; i < SAKURA_COUNT; i++) {
+    sakuraData.push({
+      ox: (Math.random() - 0.5) * 28,
+      oy: Math.random() * 14,
+      oz: (Math.random() - 0.5) * 26,
+      speed: 1.25 + Math.random() * 0.9,
+      phase: Math.random() * Math.PI * 2,
+      spin: (Math.random() - 0.5) * 3.8,
+    });
+    wCol.set(sakuraColors[i % sakuraColors.length]);
+    sakuraInst.setColorAt(i, wCol);
+  }
+  if (sakuraInst.instanceColor) sakuraInst.instanceColor.needsUpdate = true;
+  scene.add(sakuraInst);
+
+  const RAIN_COUNT = 220;
+  const rainGeo = track(new THREE.CylinderGeometry(0.012, 0.012, 0.68, 4));
+  const rainMat = track(
+    new THREE.MeshBasicMaterial({
+      color: '#c9e6ff',
+      transparent: true,
+      opacity: 0.48,
+      depthWrite: false,
+    }),
+  );
+  const rainInst = new THREE.InstancedMesh(rainGeo, rainMat, RAIN_COUNT);
+  rainInst.frustumCulled = false;
+  rainInst.visible = false;
+  const rainData: { ox: number; oy: number; oz: number; speed: number }[] = [];
+  for (let i = 0; i < RAIN_COUNT; i++) {
+    rainData.push({
+      ox: (Math.random() - 0.5) * 28,
+      oy: Math.random() * 16,
+      oz: (Math.random() - 0.5) * 26,
+      speed: 15.5 + Math.random() * 4.5,
+    });
+  }
+  scene.add(rainInst);
+  const RAIN_SKY_TINT = new THREE.Color('#6f859c');
 
   // ------------------------------------------------------------------
   // 5. Kotak Surat Awal + Taman Selatan (Api Unggun Piknik & Sudut Bunga)
@@ -1807,7 +2052,7 @@ export function buildGardenWorld(
     [-2.4, -5.2, 1.2], [2.4, -5.2, 1.2], [-2.4, -7.8, 1.2], [2.4, -7.8, 1.2],
     [3.1, -11.4, 1.2],
     [-7.4, -14.8, 1.2],
-    [-8.4, -11.8, 1.2], [-14.2, -11.2, 1.2],
+    [-8.4, -12.6, 1.2], [-16.6, -11.4, 1.2],
   ];
   flowerSpots.forEach(([fx, fz, fy], idx) => {
     placeModel(
@@ -2137,20 +2382,23 @@ export function buildGardenWorld(
     bobberGroup.position.y = -0.22 + Math.sin(t * 3.4) * 0.04;
     sparkTipMat.emissiveIntensity = 0.7 + Math.sin(t * 11) * 0.35;
 
-    // Transisi halus suasana Siang • Senja • Malam Berkunang-kunang
+    // Transisi halus suasana Siang • Senja • Malam Berkunang-kunang (+ nuansa lembut saat Hujan Rintik)
     const tod = getTimeOfDay();
+    const weather = getWeather();
     const atm = ATMOSPHERE[tod];
     const blend = dt > 0 ? Math.min(1, dt * 3.8) : 1;
-    bgColor.lerp(atm.sky, blend);
+    const targetSky = weather === 'rain' ? atm.sky.clone().lerp(RAIN_SKY_TINT, tod === 'night' ? 0.25 : 0.42) : atm.sky;
+    bgColor.lerp(targetSky, blend);
     fog.color.copy(bgColor);
     hemi.color.lerp(atm.hemiSky, blend);
     hemi.groundColor.lerp(atm.hemiGround, blend);
-    hemi.intensity += (atm.hemiInt - hemi.intensity) * blend;
+    hemi.intensity += ((weather === 'rain' ? atm.hemiInt * 0.85 : atm.hemiInt) - hemi.intensity) * blend;
     sun.color.lerp(atm.sunCol, blend);
-    sun.intensity += (atm.sunInt - sun.intensity) * blend;
+    sun.intensity += ((weather === 'rain' ? atm.sunInt * 0.62 : atm.sunInt) - sun.intensity) * blend;
     curSunOff.lerp(new THREE.Vector3(...atm.sunOff), blend);
     lanternBulbMat.emissiveIntensity += (atm.bulbGlow - lanternBulbMat.emissiveIntensity) * blend;
     porchBulbMat.emissiveIntensity = lanternBulbMat.emissiveIntensity;
+    picnicLampBulbMat.emissiveIntensity = 0.45 + lanternBulbMat.emissiveIntensity * 0.85;
     windowGlowMat.opacity += (atm.windowGlow - windowGlowMat.opacity) * blend;
 
     // Animasi halus engsel pintu depan rumah (0 = tertutup, 1 = terbuka ke dalam + cahaya ruang dalam)
@@ -2239,6 +2487,95 @@ export function buildGardenWorld(
     swingPhase += swingDt * (riding ? 2.45 : 1.35);
     swingPivot.rotation.x = Math.sin(swingPhase) * swingAmp;
     swingFairyMat.emissiveIntensity = tod === 'day' ? 0.45 : 1.35 + Math.sin(t * 3.5) * 0.25;
+
+    // Lentera pajangan pos lentera mengangguk lembut & Lentera Langit 3D terbang ke langit malam!
+    displayLanterns.forEach((lm, idx) => {
+      lm.position.y = 0.98 + (idx === 1 ? 0.08 : 0) + Math.sin(t * 2.2 + idx * 1.1) * 0.035;
+    });
+    const lSeq = getLanternSeq();
+    if (lSeq !== lastLanternSeq) {
+      lastLanternSeq = lSeq;
+      enqueueLanternRelease(player);
+    }
+    let activeLanternCount = 0;
+    for (let i = skyLanterns.length - 1; i >= 0; i--) {
+      const ln = skyLanterns[i];
+      if (ln.delay > 0) {
+        ln.delay -= swingDt;
+        continue;
+      }
+      if (!ln.launched) {
+        ln.launched = true;
+        ln.group.visible = true;
+      }
+      ln.age += swingDt;
+      if (ln.age >= ln.duration) {
+        scene.remove(ln.group);
+        ln.mat.dispose();
+        skyLanterns.splice(i, 1);
+        continue;
+      }
+      activeLanternCount += 1;
+      ln.y += ln.vy * swingDt;
+      ln.x += (ln.driftX + Math.sin(t * 0.9 + ln.phase) * 0.32) * swingDt;
+      ln.z += (ln.driftZ + Math.cos(t * 0.75 + ln.phase) * 0.24) * swingDt;
+      ln.group.position.set(ln.x, ln.y, ln.z);
+      ln.group.rotation.z = Math.sin(t * 1.4 + ln.phase) * 0.07;
+      const p = ln.age / ln.duration;
+      ln.mat.opacity = p < 0.08 ? p / 0.08 : p > 0.78 ? Math.max(0, 1 - (p - 0.78) / 0.22) : 0.96;
+      ln.mat.emissiveIntensity = 1.35 + Math.sin(t * 6.5 + ln.phase) * 0.28;
+    }
+    const targetLanternGlow = activeLanternCount > 0 ? Math.min(3.4, 0.8 + activeLanternCount * 0.16) : 0;
+    lanternSkyLight.intensity += (targetLanternGlow - lanternSkyLight.intensity) * Math.min(1, swingDt * 2.5);
+    if (activeLanternCount > 0) {
+      lanternSkyLight.position.set(player.x, player.y + 6.5, player.z - 2.5);
+    }
+
+    // Efek Cuaca Lembut: Angin Sakura & Hujan Rintik Hangat mengikuti posisi Deca
+    sakuraInst.visible = weather === 'sakura';
+    if (weather === 'sakura') {
+      for (let i = 0; i < SAKURA_COUNT; i++) {
+        const sd = sakuraData[i];
+        if (dt > 0) {
+          sd.oy -= sd.speed * dt;
+          sd.ox += Math.sin(t * 1.1 + sd.phase) * 0.85 * dt + 0.55 * dt;
+          sd.oz += Math.cos(t * 0.9 + sd.phase) * 0.45 * dt;
+          if (sd.oy < 0.15) sd.oy = 13.5 + Math.random() * 1.5;
+          if (sd.ox > 14) sd.ox -= 28;
+          if (sd.ox < -14) sd.ox += 28;
+          if (sd.oz > 13) sd.oz -= 26;
+          if (sd.oz < -13) sd.oz += 26;
+        }
+        wDummy.position.set(player.x + sd.ox, player.y + sd.oy, player.z + sd.oz);
+        wDummy.rotation.set(t * sd.spin + sd.phase, t * 1.3 + sd.phase, Math.sin(t * 2 + sd.phase) * 0.9);
+        wDummy.scale.setScalar(1);
+        wDummy.updateMatrix();
+        sakuraInst.setMatrixAt(i, wDummy.matrix);
+      }
+      sakuraInst.instanceMatrix.needsUpdate = true;
+    }
+
+    rainInst.visible = weather === 'rain';
+    if (weather === 'rain') {
+      for (let i = 0; i < RAIN_COUNT; i++) {
+        const rd = rainData[i];
+        if (dt > 0) {
+          rd.oy -= rd.speed * dt;
+          rd.ox += 1.45 * dt;
+          if (rd.oy < 0.2) {
+            rd.oy = 15.0 + Math.random() * 2.0;
+            rd.ox = (Math.random() - 0.5) * 28;
+            rd.oz = (Math.random() - 0.5) * 26;
+          }
+        }
+        wDummy.position.set(player.x + rd.ox, player.y + rd.oy, player.z + rd.oz);
+        wDummy.rotation.set(0, 0, -0.1);
+        wDummy.scale.setScalar(1);
+        wDummy.updateMatrix();
+        rainInst.setMatrixAt(i, wDummy.matrix);
+      }
+      rainInst.instanceMatrix.needsUpdate = true;
+    }
 
     // Kelopak sakura pink melayang 3D saat Deca menghirup wangi taman bunga
     const pSeq = getFlowerPetalSeq();
@@ -2457,6 +2794,7 @@ export function buildGardenWorld(
       inside: { x: 0, z: -14.35 },
     },
     swingRig,
+    picnicRig,
     setFrontDoorTarget,
     groundHeight,
     spriteTintAt,
@@ -2467,6 +2805,10 @@ export function buildGardenWorld(
       floatingPetals.forEach((p) => {
         scene.remove(p.mesh);
         (p.mesh.material as THREE.Material).dispose();
+      });
+      skyLanterns.forEach((ln) => {
+        scene.remove(ln.group);
+        ln.mat.dispose();
       });
       fwRockets.forEach((r) => {
         scene.remove(r.mesh);
