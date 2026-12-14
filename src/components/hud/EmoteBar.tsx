@@ -1,4 +1,5 @@
 import { initAudio } from '../../audio/sfx';
+import { useViewportMode } from '../../hooks/useViewportMode';
 import { useGame, type EmoteId } from '../../state/gameStore';
 import { HeartPixelIcon, MusicIcon, SmileEmoteIcon, SparkleEmoteIcon } from '../modals/PixelIcons';
 
@@ -14,14 +15,24 @@ export function EmoteBar() {
   const modal = useGame((s) => s.modal);
   const dialogue = useGame((s) => s.dialogue);
   const triggerEmote = useGame((s) => s.triggerEmote);
+  const { isTouch, isShortLandscape, isCompactHud } = useViewportMode();
 
   if (!started || modal || dialogue) return null;
+
+  // Di perangkat sentuh, letakkan EmoteBar rapi DI ATAS tombol INTERAKSI agar tidak pernah saling menumpuk!
+  const positionClass = isTouch
+    ? isShortLandscape
+      ? 'right-[max(0.75rem,env(safe-area-inset-right))] bottom-[calc(max(0.75rem,env(safe-area-inset-bottom))+3.5rem)] flex-row gap-1.5'
+      : 'right-[max(0.75rem,env(safe-area-inset-right))] bottom-[calc(max(0.75rem,env(safe-area-inset-bottom))+4.1rem)] flex-col gap-1.5'
+    : 'right-4 bottom-4 flex-row gap-2';
+
+  const iconSize = isCompactHud ? 15 : 18;
 
   return (
     <div
       role="group"
       aria-label="Emote cepat"
-      className="pointer-events-auto fixed right-2.5 bottom-24 z-20 flex flex-col gap-1.5 sm:right-4 sm:bottom-4 sm:flex-row sm:gap-2"
+      className={`pointer-events-auto fixed z-20 flex ${positionClass}`}
     >
       {EMOTES.map((em) => (
         <button
@@ -33,12 +44,12 @@ export function EmoteBar() {
           }}
           aria-label={em.label}
           title={`${em.label} (Tombol ${em.keyHint})`}
-          className="pixel-btn pixel-icon-btn !h-11 !w-11"
+          className="hud-btn pixel-btn pixel-icon-btn"
         >
-          {em.id === 'heart' && <HeartPixelIcon size={18} />}
-          {em.id === 'smile' && <SmileEmoteIcon size={18} />}
-          {em.id === 'music' && <MusicIcon playing size={18} />}
-          {em.id === 'sparkle' && <SparkleEmoteIcon size={18} />}
+          {em.id === 'heart' && <HeartPixelIcon size={iconSize} />}
+          {em.id === 'smile' && <SmileEmoteIcon size={iconSize} />}
+          {em.id === 'music' && <MusicIcon playing size={iconSize} />}
+          {em.id === 'sparkle' && <SparkleEmoteIcon size={iconSize} />}
         </button>
       ))}
     </div>

@@ -31,6 +31,7 @@ import {
 } from './config/giftConfig';
 import type { GameEngine } from './game/engine';
 import { WorldCanvas } from './game/WorldCanvas';
+import { useViewportMode } from './hooks/useViewportMode';
 import {
   clearGateSession,
   fetchPrivateMemories,
@@ -49,6 +50,7 @@ export function App() {
 
   const [gateState, setGateState] = useState<'checking' | 'locked' | GateRole>('checking');
   const [showAdminPanel, setShowAdminPanel] = useState(false);
+  const { isCompactHud } = useViewportMode();
 
   useEffect(() => {
     document.title = giftConfig.siteTitle;
@@ -151,8 +153,8 @@ export function App() {
         />
       )}
 
-      {/* Tombol pintas untuk membuka ulang Panel Log saat Admin berada di dalam taman */}
-      {gateState === 'admin' && !showAdminPanel && (
+      {/* Tombol pintas desktop untuk membuka ulang Panel Log saat Admin berada di dalam taman (di HP masuk laci Menu) */}
+      {gateState === 'admin' && !showAdminPanel && !isCompactHud && (
         <button
           type="button"
           onClick={() => {
@@ -165,15 +167,15 @@ export function App() {
         </button>
       )}
 
-      {/* Tombol pintas untuk memasukkan sandi jika sedang dalam Mode Tamu */}
-      {isVisitor && !modal && !dialogue && (
+      {/* Tombol pintas desktop untuk memasukkan sandi jika sedang dalam Mode Tamu (di HP masuk laci Menu) */}
+      {isVisitor && !modal && !dialogue && !isCompactHud && (
         <button
           type="button"
           onClick={() => {
             sfx.click();
             handleLockGate();
           }}
-          className="pixel-btn fixed bottom-32 left-3 z-20 !min-h-[36px] !px-2.5 text-[10px] sm:bottom-4"
+          className="pixel-btn fixed bottom-4 left-3 z-20 !min-h-[38px] !px-3 text-[10px]"
         >
           Buka Sandi
         </button>
@@ -182,10 +184,14 @@ export function App() {
       {/* HUD & Modal hanya tampil setelah gerbang sandi terbuka */}
       {isUnlocked && !showAdminPanel && (
         <>
-          {/* HUD Atas: Pelacak Petualangan & Tombol Aksi Cepat */}
-          <header className="pointer-events-none fixed inset-x-0 top-0 z-20 flex items-start justify-between gap-2 p-2.5 sm:p-4 pt-[max(0.625rem,env(safe-area-inset-top))]">
+          {/* HUD Atas: Pelacak Petualangan & Tombol Aksi Cepat (menghormati notch & safe-area di 4 sisi) */}
+          <header className="pointer-events-none fixed inset-x-0 top-0 z-20 flex items-start justify-between gap-2 pt-[max(0.5rem,env(safe-area-inset-top))] pl-[max(0.5rem,env(safe-area-inset-left))] pr-[max(0.5rem,env(safe-area-inset-right))] lg:p-4">
             <QuestTracker />
-            <TopControls onLockGate={handleLockGate} />
+            <TopControls
+              onLockGate={handleLockGate}
+              onOpenAdminLog={gateState === 'admin' ? () => setShowAdminPanel(true) : undefined}
+              isVisitor={isVisitor}
+            />
           </header>
 
           {/* Emote Cepat (1-4) untuk Deca & balasan otomatis Nanda */}
@@ -201,10 +207,10 @@ export function App() {
           <div
             aria-live="polite"
             aria-atomic="true"
-            className="pointer-events-none fixed inset-x-0 bottom-5 z-30 flex justify-center px-4"
+            className="pointer-events-none fixed inset-x-0 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-30 flex justify-center px-24 sm:bottom-5 sm:px-4"
           >
             {toast && (
-              <div className="pixel-panel anim-pop max-w-md px-4 py-2.5 text-center text-xs sm:text-sm font-medium text-ink">
+              <div className="pixel-panel anim-pop max-w-[min(280px,56vw)] sm:max-w-md px-3 py-1.5 sm:px-4 sm:py-2.5 text-center text-[11px] sm:text-sm font-medium text-ink">
                 {toast.text}
               </div>
             )}

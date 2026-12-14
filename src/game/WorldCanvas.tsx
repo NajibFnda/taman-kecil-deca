@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useViewportMode } from '../hooks/useViewportMode';
 import { useGame } from '../state/gameStore';
 import { GameEngine, type PromptProjection } from './engine';
 
@@ -18,6 +19,7 @@ export function WorldCanvas({ engineRef }: WorldCanvasProps) {
   const fading = useGame((s) => s.fading);
   const nearby = useGame((s) => s.nearby);
   const interact = useGame((s) => s.interact);
+  const { isTouch } = useViewportMode();
 
   useEffect(() => {
     const el = hostRef.current;
@@ -87,15 +89,17 @@ export function WorldCanvas({ engineRef }: WorldCanvasProps) {
         onClick={() => nearby && interact(nearby.id)}
         aria-label={nearby ? `${nearby.label} (tekan E)` : 'Interaksi'}
         style={{ opacity: 0, pointerEvents: 'none', left: 0, top: 0 }}
-        className="fixed z-20 flex min-h-[44px] items-center gap-2 rounded-[3px] border-[2.5px] border-ink bg-parchment px-3 py-2 font-read text-xs sm:text-[13px] font-bold text-ink shadow-[inset_0_0_0_2px_#ede3ce,3px_3px_0_#2b2118] transition-opacity duration-100 hover:bg-[#fffdf7] active:translate-y-0.5"
+        className="hud-prompt fixed z-20 flex min-h-[44px] items-center gap-1.5 rounded-[3px] border-[2.5px] border-ink bg-parchment px-3 py-2 font-read text-xs sm:text-[13px] font-bold text-ink shadow-[inset_0_0_0_2px_#ede3ce,3px_3px_0_#2b2118] transition-opacity duration-100 hover:bg-[#fffdf7] active:translate-y-0.5"
       >
-        <span className="inline-flex h-6 w-6 items-center justify-center rounded-[2px] border-2 border-ink bg-parchment-deep font-pixel text-[9px] text-ink">
-          E
-        </span>
+        {!isTouch && (
+          <span className="inline-flex h-6 w-6 items-center justify-center rounded-[2px] border-2 border-ink bg-parchment-deep font-pixel text-[9px] text-ink">
+            E
+          </span>
+        )}
         <span className="whitespace-nowrap">{nearby?.label ?? ''}</span>
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute left-1/2 top-full h-2.5 w-2.5 -translate-x-1/2 -translate-y-1.5 rotate-45 border-b-[2.5px] border-r-[2.5px] border-ink bg-parchment"
+          className="pointer-events-none absolute left-1/2 top-full h-2 w-2 -translate-x-1/2 -translate-y-1 rotate-45 border-b-2 border-r-2 border-ink bg-parchment"
         />
       </button>
 

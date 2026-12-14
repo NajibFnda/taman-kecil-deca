@@ -1678,10 +1678,13 @@ export class GameEngine {
         const sx = (this.tmpVec.x * 0.5 + 0.5) * w;
         const sy = (-this.tmpVec.y * 0.5 + 0.5) * h;
         const visible = this.tmpVec.z < 1 && sx > -40 && sx < w + 40 && sy > -20 && sy < h + 20;
+        const padX = w < 640 ? 72 : 88;
+        const padTop = h < 540 ? 52 : 72;
+        const padBot = h < 540 ? 64 : 90;
         this.onPromptPos({
           id: best.id,
-          x: Math.max(88, Math.min(w - 88, sx)),
-          y: Math.max(72, Math.min(h - 90, sy)),
+          x: Math.max(padX, Math.min(w - padX, sx)),
+          y: Math.max(padTop, Math.min(h - padBot, sy)),
           visible,
         });
         return;
