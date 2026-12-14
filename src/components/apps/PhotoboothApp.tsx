@@ -19,6 +19,7 @@ import {
   type NacaPose,
   type NandaManualPose,
   type NandaPose,
+  type OutfitKey,
 } from '../../game/spriteAssets';
 import { useGame } from '../../state/gameStore';
 import { Modal } from '../ui/Modal';
@@ -28,13 +29,20 @@ interface PhotoboothAppProps {
 }
 
 type ModelMode = 'avatar' | 'camera';
-type OutfitId = 'default' | 'ivory';
+type OutfitId = OutfitKey;
 type BgTheme = 'studio' | 'garden' | 'sunset' | 'night' | 'pastel';
 type FrameColor = 'cream' | 'terracotta' | 'sage' | 'ink' | 'pink';
 
-const OUTFIT_OPTIONS: { id: OutfitId; label: string; palette: CharacterPalette }[] = [
-  { id: 'default', label: 'Sage & Krem (Utama)', palette: giftConfig.characters.player },
-  { id: 'ivory', label: 'Serba Putih Gading', palette: giftConfig.characters.playerAlt },
+const PINK_FALLBACK_PALETTE: CharacterPalette = {
+  ...giftConfig.characters.player,
+  shirt: '#e8a8c7',
+  shirtShade: '#c780a4',
+};
+
+const OUTFIT_OPTIONS: { id: OutfitId; label: string; shortLabel: string; swatch: string; palette: CharacterPalette }[] = [
+  { id: 'default', label: 'Sage & Krem (Utama)', shortLabel: 'Sage', swatch: '#9cb59f', palette: giftConfig.characters.player },
+  { id: 'ivory', label: 'Serba Putih Gading', shortLabel: 'Putih Gading', swatch: '#f3ede2', palette: giftConfig.characters.playerAlt },
+  { id: 'pink', label: 'Sakura Pink', shortLabel: 'Sakura Pink', swatch: '#e8a8c7', palette: PINK_FALLBACK_PALETTE },
 ];
 
 const BG_OPTIONS: { id: BgTheme; label: string }[] = [
@@ -163,11 +171,13 @@ function PoseThumb({
   outfit,
   palette,
   holdPhone,
+  crown = false,
 }: {
   pose: Pose;
   outfit: OutfitId;
   palette: CharacterPalette;
   holdPhone: boolean;
+  crown?: boolean;
 }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
@@ -177,7 +187,7 @@ function PoseThumb({
     const ctx = c.getContext('2d');
     if (!ctx) return;
 
-    const spec = getPoseAssetSpec(outfit, pose, holdPhone);
+    const spec = getPoseAssetSpec(outfit, pose, holdPhone, crown);
     const paint = (img: HTMLImageElement | null) => {
       if (!active) return;
       ctx.imageSmoothingEnabled = true;
@@ -200,11 +210,11 @@ function PoseThumb({
     return () => {
       active = false;
     };
-  }, [pose, outfit, palette, holdPhone]);
+  }, [pose, outfit, palette, holdPhone, crown]);
   return <canvas ref={ref} width={64} height={88} className="mx-auto block h-16 w-12 object-contain" />;
 }
 
-function NandaPoseThumb({ pose }: { pose: NandaManualPose }) {
+function NandaPoseThumb({ pose, outfit }: { pose: NandaManualPose; outfit: OutfitId }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     let active = true;
@@ -213,7 +223,7 @@ function NandaPoseThumb({ pose }: { pose: NandaManualPose }) {
     const ctx = c.getContext('2d');
     if (!ctx) return;
 
-    const spec = getNandaPoseAssetSpec(pose, 'front');
+    const spec = getNandaPoseAssetSpec(pose, 'front', false, outfit);
     const paint = (img: HTMLImageElement | null) => {
       if (!active) return;
       ctx.imageSmoothingEnabled = true;
@@ -236,11 +246,11 @@ function NandaPoseThumb({ pose }: { pose: NandaManualPose }) {
     return () => {
       active = false;
     };
-  }, [pose]);
+  }, [pose, outfit]);
   return <canvas ref={ref} width={64} height={88} className="mx-auto block h-16 w-12 object-contain" />;
 }
 
-function NacaPoseThumb({ pose }: { pose: NacaManualPose }) {
+function NacaPoseThumb({ pose, outfit }: { pose: NacaManualPose; outfit: OutfitId }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     let active = true;
@@ -249,7 +259,7 @@ function NacaPoseThumb({ pose }: { pose: NacaManualPose }) {
     const ctx = c.getContext('2d');
     if (!ctx) return;
 
-    const spec = getNacaPoseAssetSpec(pose, 'front');
+    const spec = getNacaPoseAssetSpec(pose, 'front', outfit);
     const paint = (img: HTMLImageElement) => {
       if (!active) return;
       ctx.imageSmoothingEnabled = true;
@@ -267,7 +277,7 @@ function NacaPoseThumb({ pose }: { pose: NacaManualPose }) {
     return () => {
       active = false;
     };
-  }, [pose]);
+  }, [pose, outfit]);
   return <canvas ref={ref} width={64} height={84} className="mx-auto block h-14 w-11 object-contain" />;
 }
 
@@ -277,12 +287,14 @@ function TrioThumb({
   holdPhone,
   nandaPose,
   nacaPose,
+  crown = false,
 }: {
   pose: Pose;
   outfit: OutfitId;
   holdPhone: boolean;
   nandaPose: NandaPose;
   nacaPose: NacaPose;
+  crown?: boolean;
 }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
@@ -292,9 +304,9 @@ function TrioThumb({
     const ctx = c.getContext('2d');
     if (!ctx) return;
 
-    const dSpec = getPoseAssetSpec(outfit, pose, holdPhone);
-    const nSpec = getNandaPoseAssetSpec(nandaPose, pose, holdPhone);
-    const chSpec = getNacaPoseAssetSpec(nacaPose, pose);
+    const dSpec = getPoseAssetSpec(outfit, pose, holdPhone, crown);
+    const nSpec = getNandaPoseAssetSpec(nandaPose, pose, holdPhone, outfit);
+    const chSpec = getNacaPoseAssetSpec(nacaPose, pose, outfit);
 
     const paint = () => {
       if (!active) return;
@@ -316,7 +328,7 @@ function TrioThumb({
     return () => {
       active = false;
     };
-  }, [pose, outfit, holdPhone, nandaPose, nacaPose]);
+  }, [pose, outfit, holdPhone, nandaPose, nacaPose, crown]);
   return <canvas ref={ref} width={84} height={80} className="mx-auto block h-16 w-[68px] object-contain" />;
 }
 
@@ -325,11 +337,13 @@ function DuoThumb({
   outfit,
   holdPhone,
   nandaPose,
+  crown = false,
 }: {
   pose: Pose;
   outfit: OutfitId;
   holdPhone: boolean;
   nandaPose: NandaPose;
+  crown?: boolean;
 }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
@@ -339,8 +353,8 @@ function DuoThumb({
     const ctx = c.getContext('2d');
     if (!ctx) return;
 
-    const dSpec = getPoseAssetSpec(outfit, pose, holdPhone);
-    const nSpec = getNandaPoseAssetSpec(nandaPose, pose, holdPhone);
+    const dSpec = getPoseAssetSpec(outfit, pose, holdPhone, crown);
+    const nSpec = getNandaPoseAssetSpec(nandaPose, pose, holdPhone, outfit);
 
     const paint = () => {
       if (!active) return;
@@ -356,7 +370,7 @@ function DuoThumb({
     return () => {
       active = false;
     };
-  }, [pose, outfit, holdPhone, nandaPose]);
+  }, [pose, outfit, holdPhone, nandaPose, crown]);
   return <canvas ref={ref} width={80} height={80} className="mx-auto block h-16 w-16 object-contain" />;
 }
 
@@ -375,13 +389,24 @@ function BgThumb({ theme }: { theme: BgTheme }) {
 export function PhotoboothApp({ onClose }: PhotoboothAppProps) {
   const partnerFollowing = useGame((s) => s.partnerFollowing);
   const childFollowing = useGame((s) => s.childFollowing);
+  const playerOutfit = useGame((s) => s.playerOutfit);
+  const wearCrown = useGame((s) => s.wearCrown);
   const [step, setStep] = useState(0);
   const [mode, setMode] = useState<ModelMode>('avatar');
   const [groupMode, setGroupMode] = useState<'trio' | 'duo' | 'solo'>(() =>
     partnerFollowing && childFollowing ? 'trio' : partnerFollowing ? 'duo' : 'solo',
   );
-  const [outfit, setOutfit] = useState<OutfitId>('default');
+  const [outfit, setOutfit] = useState<OutfitId>(() => playerOutfit);
+  const [showCrown, setShowCrown] = useState<boolean>(() => wearCrown);
   const [holdPhone, setHoldPhone] = useState(false);
+
+  useEffect(() => {
+    setOutfit(playerOutfit);
+  }, [playerOutfit]);
+
+  useEffect(() => {
+    setShowCrown(wearCrown);
+  }, [wearCrown]);
   const [pose, setPose] = useState<Pose>('smile');
   const [nandaPose, setNandaPose] = useState<NandaPose>('auto');
   const [nacaPose, setNacaPose] = useState<NacaPose>('auto');
@@ -425,6 +450,8 @@ export function PhotoboothApp({ onClose }: PhotoboothAppProps) {
   nacaPoseRef.current = nacaPose;
   const holdPhoneRef = useRef(holdPhone);
   holdPhoneRef.current = holdPhone;
+  const showCrownRef = useRef(showCrown);
+  showCrownRef.current = showCrown;
   const userPickedPose = useRef(false);
   const timersRef = useRef<number[]>([]);
   const lastSavedStripKey = useRef<string>('');
@@ -501,13 +528,13 @@ export function PhotoboothApp({ onClose }: PhotoboothAppProps) {
       drawBackdrop(ctx, SHOT_W, SHOT_H, bgTheme);
 
       if (mode === 'avatar') {
-        const spec = getPoseAssetSpec(outfit, activePose, holdPhoneRef.current);
+        const spec = getPoseAssetSpec(outfit, activePose, holdPhoneRef.current, showCrownRef.current);
         const img = getCachedPoseImage(spec.url);
 
         if (isTrio) {
-          const nSpec = getNandaPoseAssetSpec(nandaPoseRef.current, activePose, holdPhoneRef.current);
+          const nSpec = getNandaPoseAssetSpec(nandaPoseRef.current, activePose, holdPhoneRef.current, outfit);
           const nImg = getCachedPoseImage(nSpec.url);
-          const chSpec = getNacaPoseAssetSpec(nacaPoseRef.current, activePose);
+          const chSpec = getNacaPoseAssetSpec(nacaPoseRef.current, activePose, outfit);
           const chImg = getCachedPoseImage(chSpec.url);
           const dw = 158;
           const dh = 236;
@@ -542,7 +569,7 @@ export function PhotoboothApp({ onClose }: PhotoboothAppProps) {
             });
           }
         } else if (isDuo) {
-          const nSpec = getNandaPoseAssetSpec(nandaPoseRef.current, activePose, holdPhoneRef.current);
+          const nSpec = getNandaPoseAssetSpec(nandaPoseRef.current, activePose, holdPhoneRef.current, outfit);
           const nImg = getCachedPoseImage(nSpec.url);
           const dw = 188;
           const dh = 262;
@@ -606,7 +633,7 @@ export function PhotoboothApp({ onClose }: PhotoboothAppProps) {
         }
       }
     },
-    [bgTheme, mode, outfit, activePalette, isDuo, isTrio],
+    [bgTheme, mode, outfit, activePalette, isDuo, isTrio, showCrown],
   );
 
   // Pratinjau langsung pada langkah 1 & 2
@@ -623,7 +650,7 @@ export function PhotoboothApp({ onClose }: PhotoboothAppProps) {
     };
     render();
     return () => window.cancelAnimationFrame(raf);
-  }, [step, mode, bgTheme, pose, nandaPose, nacaPose, groupMode, outfit, holdPhone, spriteReady, drawShotFrame]);
+  }, [step, mode, bgTheme, pose, nandaPose, nacaPose, groupMode, outfit, holdPhone, showCrown, spriteReady, drawShotFrame]);
 
   // Render strip foto 3 jepretan di langkah 3
   useEffect(() => {
@@ -873,6 +900,7 @@ export function PhotoboothApp({ onClose }: PhotoboothAppProps) {
                     holdPhone={holdPhone}
                     nandaPose={nandaPose}
                     nacaPose={nacaPose}
+                    crown={showCrown}
                   />
                 </span>
                 <span className="min-w-0">
@@ -897,7 +925,7 @@ export function PhotoboothApp({ onClose }: PhotoboothAppProps) {
                 className={`pixel-btn justify-start !px-3.5 !py-3 text-left ${isDuo ? 'gold' : ''}`}
               >
                 <span className="shrink-0 rounded-[2px] border-2 border-ink bg-parchment p-1">
-                  <DuoThumb pose={pose} outfit={outfit} holdPhone={holdPhone} nandaPose={nandaPose} />
+                  <DuoThumb pose={pose} outfit={outfit} holdPhone={holdPhone} nandaPose={nandaPose} crown={showCrown} />
                 </span>
                 <span className="min-w-0">
                   <span className="block font-pixel text-[11px]">Foto Berdua</span>
@@ -922,12 +950,12 @@ export function PhotoboothApp({ onClose }: PhotoboothAppProps) {
               }`}
             >
               <span className="shrink-0 rounded-[2px] border-2 border-ink bg-parchment p-1">
-                <PoseThumb pose={pose} outfit={outfit} palette={activePalette} holdPhone={holdPhone} />
+                <PoseThumb pose={pose} outfit={outfit} palette={activePalette} holdPhone={holdPhone} crown={showCrown} />
               </span>
               <span className="min-w-0">
                 <span className="block font-pixel text-xs">{partnerFollowing ? `Solo ${giftConfig.recipientName}` : 'Avatar Taman'}</span>
                 <span className="mt-1 block font-read text-xs font-normal text-ink-soft">
-                  Figur chibi dengan 10 pose, 2 baju, dan 5 latar.
+                  Figur chibi dengan 10 pose, 3 baju couple, dan 5 latar.
                 </span>
               </span>
             </button>
@@ -960,7 +988,7 @@ export function PhotoboothApp({ onClose }: PhotoboothAppProps) {
             <div className="space-y-4">
               <div className="grid grid-cols-1 gap-3 rounded-[2px] border-2 border-ink/25 bg-parchment-deep/60 p-3 sm:grid-cols-2">
                 <div>
-                  <p className="mb-2 font-silk text-xs text-ink">Pilih Baju Avatar:</p>
+                  <p className="mb-2 font-silk text-xs text-ink">Pilih Baju Couple:</p>
                   <div className="flex flex-wrap gap-2">
                     {OUTFIT_OPTIONS.map((o) => (
                       <button
@@ -973,7 +1001,12 @@ export function PhotoboothApp({ onClose }: PhotoboothAppProps) {
                         }}
                         className={`pixel-btn !py-1.5 text-[10px] ${outfit === o.id ? 'gold' : ''}`}
                       >
-                        {outfit === o.id ? `✓ ${o.label}` : o.label}
+                        <span
+                          aria-hidden="true"
+                          className="inline-block h-3 w-3 rounded-[1px] border border-ink"
+                          style={{ backgroundColor: o.swatch }}
+                        />
+                        <span>{outfit === o.id ? `✓ ${o.label}` : o.label}</span>
                       </button>
                     ))}
                   </div>
@@ -981,17 +1014,30 @@ export function PhotoboothApp({ onClose }: PhotoboothAppProps) {
 
                 <div>
                   <p className="mb-2 font-silk text-xs text-ink">Aksesori Opsional:</p>
-                  <button
-                    type="button"
-                    aria-pressed={holdPhone}
-                    onClick={() => {
-                      sfx.click();
-                      setHoldPhone((v) => !v);
-                    }}
-                    className={`pixel-btn !py-1.5 text-[10px] ${holdPhone ? 'gold' : ''}`}
-                  >
-                    {holdPhone ? '✓ Pegang HP Casing Kucing' : 'Pegang HP Casing Kucing'}
-                  </button>
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      aria-pressed={holdPhone}
+                      onClick={() => {
+                        sfx.click();
+                        setHoldPhone((v) => !v);
+                      }}
+                      className={`pixel-btn !py-1.5 text-[10px] ${holdPhone ? 'gold' : ''}`}
+                    >
+                      {holdPhone ? '✓ Pegang HP Casing Kucing' : 'Pegang HP Casing Kucing'}
+                    </button>
+                    <button
+                      type="button"
+                      aria-pressed={showCrown}
+                      onClick={() => {
+                        sfx.click();
+                        setShowCrown((v) => !v);
+                      }}
+                      className={`pixel-btn !py-1.5 text-[10px] ${showCrown ? 'gold' : ''}`}
+                    >
+                      {showCrown ? '✓ Mahkota Emas' : 'Mahkota Emas'}
+                    </button>
+                  </div>
                 </div>
               </div>
 
@@ -1015,7 +1061,7 @@ export function PhotoboothApp({ onClose }: PhotoboothAppProps) {
                             : 'border-ink bg-parchment-deep/70 hover:bg-parchment-deep'
                         }`}
                       >
-                        <PoseThumb pose={p.id} outfit={outfit} palette={activePalette} holdPhone={holdPhone} />
+                        <PoseThumb pose={p.id} outfit={outfit} palette={activePalette} holdPhone={holdPhone} crown={showCrown} />
                         <span className="mt-1 font-silk text-[10px] text-ink">
                           {selected ? `[✓] ${p.label}` : p.label}
                         </span>
@@ -1166,17 +1212,49 @@ export function PhotoboothApp({ onClose }: PhotoboothAppProps) {
                   <p className="font-silk text-xs font-bold text-ink">
                     {hasPartner ? `Gaya ${giftConfig.recipientName}` : 'Gaya Pose'}
                   </p>
-                  <button
-                    type="button"
-                    aria-pressed={holdPhone}
-                    onClick={() => {
-                      sfx.click();
-                      setHoldPhone((v) => !v);
-                    }}
-                    className={`pixel-btn !min-h-[44px] !px-2.5 !py-1 text-[10px] ${holdPhone ? 'gold' : ''}`}
-                  >
-                    {holdPhone ? '✓ HP Casing Kucing' : 'HP Casing Kucing'}
-                  </button>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {OUTFIT_OPTIONS.map((o) => (
+                      <button
+                        key={o.id}
+                        type="button"
+                        aria-pressed={outfit === o.id}
+                        onClick={() => {
+                          sfx.click();
+                          setOutfit(o.id);
+                        }}
+                        className={`pixel-btn !min-h-[44px] sm:!min-h-[36px] !px-2 !py-1 text-[10px] ${outfit === o.id ? 'gold' : ''}`}
+                      >
+                        <span
+                          aria-hidden="true"
+                          className="inline-block h-2.5 w-2.5 rounded-[1px] border border-ink"
+                          style={{ backgroundColor: o.swatch }}
+                        />
+                        <span>{o.shortLabel}</span>
+                      </button>
+                    ))}
+                    <button
+                      type="button"
+                      aria-pressed={showCrown}
+                      onClick={() => {
+                        sfx.click();
+                        setShowCrown((v) => !v);
+                      }}
+                      className={`pixel-btn !min-h-[44px] sm:!min-h-[36px] !px-2 !py-1 text-[10px] ${showCrown ? 'gold' : ''}`}
+                    >
+                      {showCrown ? '✓ Mahkota' : 'Mahkota'}
+                    </button>
+                    <button
+                      type="button"
+                      aria-pressed={holdPhone}
+                      onClick={() => {
+                        sfx.click();
+                        setHoldPhone((v) => !v);
+                      }}
+                      className={`pixel-btn !min-h-[44px] sm:!min-h-[36px] !px-2.5 !py-1 text-[10px] ${holdPhone ? 'gold' : ''}`}
+                    >
+                      {holdPhone ? '✓ HP Kucing' : 'HP Kucing'}
+                    </button>
+                  </div>
                 </div>
                 <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-5">
                   {POSES.map((p) => {
@@ -1197,7 +1275,7 @@ export function PhotoboothApp({ onClose }: PhotoboothAppProps) {
                             : 'border-ink bg-parchment hover:bg-[#fffdf7]'
                         }`}
                       >
-                        <PoseThumb pose={p.id} outfit={outfit} palette={activePalette} holdPhone={holdPhone} />
+                        <PoseThumb pose={p.id} outfit={outfit} palette={activePalette} holdPhone={holdPhone} crown={showCrown} />
                         <span className="mt-0.5 truncate w-full text-center font-silk text-[9px] text-ink">
                           {p.label}
                         </span>
@@ -1246,7 +1324,7 @@ export function PhotoboothApp({ onClose }: PhotoboothAppProps) {
                                   : 'border-ink bg-parchment hover:bg-[#fffdf7]'
                             }`}
                           >
-                            <NandaPoseThumb pose={np.id} />
+                            <NandaPoseThumb pose={np.id} outfit={outfit} />
                             <span className="mt-0.5 truncate w-full text-center font-silk text-[9px] text-ink">
                               {np.label}
                             </span>
@@ -1296,7 +1374,7 @@ export function PhotoboothApp({ onClose }: PhotoboothAppProps) {
                                   : 'border-ink bg-parchment hover:bg-[#fffdf7]'
                             }`}
                           >
-                            <NacaPoseThumb pose={cp.id} />
+                            <NacaPoseThumb pose={cp.id} outfit={outfit} />
                             <span className="mt-0.5 truncate w-full text-center font-silk text-[9px] text-ink">
                               {cp.label}
                             </span>

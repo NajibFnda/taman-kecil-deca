@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { Pose } from './pixelSprites';
 
-export type OutfitKey = 'default' | 'ivory';
+export type OutfitKey = 'default' | 'ivory' | 'pink';
 export type NandaManualPose =
   | 'front'
   | 'wave'
@@ -50,10 +50,109 @@ export interface PoseAssetSpec {
   flipX?: boolean;
   angleDeg?: number;
   offsetYRatio?: number;
+  /** Pewarnaan ulang sweater/gaun sage ke couple outfit (Sakura Pink / Putih Gading) secara real-time. */
+  recolor?: 'ivory' | 'pink';
+  /** Tampilkan Mahkota Ulang Tahun Emas mungil di atas hijab Deca. */
+  crown?: boolean;
 }
 
 const imageCache = new Map<string, HTMLImageElement>();
 const imagePending = new Map<string, Promise<HTMLImageElement | null>>();
+const recolorCache = new Map<string, HTMLCanvasElement>();
+
+function rgbToHsv(r: number, g: number, b: number): [number, number, number] {
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const d = max - min;
+  let h = 0;
+  if (d !== 0) {
+    if (max === r) h = ((g - b) / d + (g < b ? 6 : 0)) / 6;
+    else if (max === g) h = ((b - r) / d + 2) / 6;
+    else h = ((r - g) / d + 4) / 6;
+  }
+  return [h, max === 0 ? 0 : d / max, max];
+}
+
+function hsvToRgb(h: number, s: number, v: number): [number, number, number] {
+  const i = Math.floor(h * 6);
+  const f = h * 6 - i;
+  const p = v * (1 - s);
+  const q = v * (1 - f * s);
+  const t = v * (1 - (1 - f) * s);
+  switch (i % 6) {
+    case 0: return [v, t, p];
+    case 1: return [q, v, p];
+    case 2: return [p, v, t];
+    case 3: return [p, q, v];
+    case 4: return [t, p, v];
+    default: return [v, p, q];
+  }
+}
+
+function getRecoloredPoseCanvas(
+  img: HTMLImageElement,
+  url: string,
+  mode: 'ivory' | 'pink',
+): HTMLCanvasElement {
+  const key = `${url}::${mode}`;
+  const cached = recolorCache.get(key);
+  if (cached) return cached;
+
+  const w = img.naturalWidth || img.width;
+  const h = img.naturalHeight || img.height;
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  const ctx = c.getContext('2d');
+  if (!ctx) return c;
+  ctx.drawImage(img, 0, 0, w, h);
+
+  try {
+    const imgData = ctx.getImageData(0, 0, w, h);
+    const data = imgData.data;
+    for (let i = 0; i < data.length; i += 4) {
+      if (data[i + 3] < 10) continue;
+      const [hh, s, v] = rgbToHsv(data[i] / 255, data[i + 1] / 255, data[i + 2] / 255);
+      // Deteksi piksel kain sage green (sama persis dengan sprite couple di dunia 3D)
+      if (hh >= 0.2 && hh <= 0.46 && s >= 0.08 && v >= 0.3) {
+        const [nr, ng, nb] =
+          mode === 'ivory'
+            ? hsvToRgb(0.105, Math.min(0.1, s * 0.45), Math.min(0.98, v * 1.2))
+            : hsvToRgb(0.925, Math.min(0.38, Math.max(0.18, s * 1.55)), Math.min(0.99, v * 1.18));
+        data[i] = Math.round(nr * 255);
+        data[i + 1] = Math.round(ng * 255);
+        data[i + 2] = Math.round(nb * 255);
+      }
+    }
+    ctx.putImageData(imgData, 0, 0);
+  } catch {
+    // Jika canvas tainted, tetap tampilkan gambar asli tanpa crash
+  }
+
+  recolorCache.set(key, c);
+  return c;
+}
+
+function drawBirthdayCrownOverlay(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number) {
+  const sx = w / 24;
+  const sy = h / 16;
+  const rect = (rx: number, ry: number, rw: number, rh: number, fill: string) => {
+    ctx.fillStyle = fill;
+    ctx.fillRect(x + rx * sx, y + ry * sy, rw * sx, rh * sy);
+  };
+  rect(2, 11, 20, 4, '#2b2118');
+  rect(3, 12, 18, 2, '#f7d55e');
+  rect(3, 5, 4, 7, '#e8b04a');
+  rect(10, 2, 4, 10, '#f7d55e');
+  rect(17, 5, 4, 7, '#e8b04a');
+  rect(7, 8, 3, 4, '#e8b04a');
+  rect(14, 8, 3, 4, '#e8b04a');
+  rect(11, 6, 2, 2, '#ff7ac8');
+  // Garis tepi gelap halus agar mahkota tajam di semua latar Photobooth
+  ctx.strokeStyle = '#2b2118';
+  ctx.lineWidth = Math.max(1, sx * 0.9);
+  ctx.strokeRect(x + 2 * sx, y + 11 * sy, 20 * sx, 4 * sy);
+}
 
 /**
  * Memuat lembar sprite PNG transparan ke CanvasTexture Three.js yang sudah ada
@@ -87,75 +186,82 @@ export function loadSpriteTextureInto(
 }
 
 /**
- * Memetakan kombinasi baju (Utama Sage & Krem / Alternatif Putih Gading),
- * pose Photobooth/Cutscene, dan aksesori HP casing telinga kucing ke file PNG ilustrasi.
+ * Memetakan kombinasi baju (Utama Sage & Krem / Putih Gading / Sakura Pink),
+ * pose Photobooth/Cutscene, mahkota emas, dan aksesori HP casing telinga kucing ke file PNG ilustrasi.
  */
-export function getPoseAssetSpec(outfit: OutfitKey, pose: Pose, holdPhone: boolean): PoseAssetSpec {
+export function getPoseAssetSpec(
+  outfit: OutfitKey,
+  pose: Pose,
+  holdPhone: boolean,
+  crown = false,
+): PoseAssetSpec {
   if (outfit === 'ivory') {
     if (holdPhone) {
-      if (pose === 'left') return { url: '/sprites/poses/ivory-phone.png', angleDeg: -4 };
-      if (pose === 'right') return { url: '/sprites/poses/ivory-phone.png', flipX: true, angleDeg: 4 };
-      if (pose === 'jump') return { url: '/sprites/poses/ivory-phone.png', offsetYRatio: -0.06, angleDeg: 3 };
-      if (pose === 'fly') return { url: '/sprites/poses/ivory-phone.png', offsetYRatio: -0.08, angleDeg: -7 };
-      if (pose === 'walk') return { url: '/sprites/poses/ivory-phone.png', angleDeg: -5 };
-      return { url: '/sprites/poses/ivory-phone.png' };
+      if (pose === 'left') return { url: '/sprites/poses/ivory-phone.png', angleDeg: -4, crown };
+      if (pose === 'right') return { url: '/sprites/poses/ivory-phone.png', flipX: true, angleDeg: 4, crown };
+      if (pose === 'jump') return { url: '/sprites/poses/ivory-phone.png', offsetYRatio: -0.06, angleDeg: 3, crown };
+      if (pose === 'fly') return { url: '/sprites/poses/ivory-phone.png', offsetYRatio: -0.08, angleDeg: -7, crown };
+      if (pose === 'walk') return { url: '/sprites/poses/ivory-phone.png', angleDeg: -5, crown };
+      return { url: '/sprites/poses/ivory-phone.png', crown };
     }
     switch (pose) {
       case 'front':
       case 'back':
       case 'smile':
-        return { url: '/sprites/poses/ivory-front.png' };
+        return { url: '/sprites/poses/ivory-front.png', crown };
       case 'left':
-        return { url: '/sprites/poses/ivory-front.png', angleDeg: -4 };
+        return { url: '/sprites/poses/ivory-front.png', angleDeg: -4, crown };
       case 'right':
-        return { url: '/sprites/poses/ivory-wave.png', flipX: true };
+        return { url: '/sprites/poses/ivory-wave.png', flipX: true, crown };
       case 'wave':
-        return { url: '/sprites/poses/ivory-wave.png' };
+        return { url: '/sprites/poses/ivory-wave.png', crown };
       case 'walk':
-        return { url: '/sprites/poses/ivory-wave.png', angleDeg: -5, offsetYRatio: -0.02 };
+        return { url: '/sprites/poses/ivory-wave.png', angleDeg: -5, offsetYRatio: -0.02, crown };
       case 'jump':
-        return { url: '/sprites/poses/ivory-peace.png', offsetYRatio: -0.06, angleDeg: 3 };
+        return { url: '/sprites/poses/ivory-peace.png', offsetYRatio: -0.06, angleDeg: 3, crown };
       case 'fly':
-        return { url: '/sprites/poses/ivory-peace.png', offsetYRatio: -0.08, angleDeg: -7 };
+        return { url: '/sprites/poses/ivory-peace.png', offsetYRatio: -0.08, angleDeg: -7, crown };
       case 'love':
       case 'wish':
-        return { url: '/sprites/poses/ivory-peace.png' };
+        return { url: '/sprites/poses/ivory-peace.png', crown };
     }
   }
 
-  // Outfit utama: hijab krem + sweater sage green + celana krem + tas hitam + clogs pink
+  const recolor = outfit === 'pink' ? 'pink' : undefined;
+
+  // Outfit utama (Sage & Krem) atau recolor Sakura Pink untuk seluruh 13 pose + HP Casing Kucing
   if (holdPhone) {
-    if (pose === 'left') return { url: '/sprites/poses/default-phone.png', angleDeg: -4 };
-    if (pose === 'right') return { url: '/sprites/poses/default-phone.png', flipX: true, angleDeg: 4 };
-    if (pose === 'jump') return { url: '/sprites/poses/default-phone.png', offsetYRatio: -0.06, angleDeg: 3 };
-    if (pose === 'fly') return { url: '/sprites/poses/default-phone.png', offsetYRatio: -0.08, angleDeg: -7 };
-    if (pose === 'walk') return { url: '/sprites/poses/default-phone.png', angleDeg: -5 };
-    return { url: '/sprites/poses/default-phone.png' };
+    if (pose === 'left') return { url: '/sprites/poses/default-phone.png', angleDeg: -4, recolor, crown };
+    if (pose === 'right') return { url: '/sprites/poses/default-phone.png', flipX: true, angleDeg: 4, recolor, crown };
+    if (pose === 'jump') return { url: '/sprites/poses/default-phone.png', offsetYRatio: -0.06, angleDeg: 3, recolor, crown };
+    if (pose === 'fly') return { url: '/sprites/poses/default-phone.png', offsetYRatio: -0.08, angleDeg: -7, recolor, crown };
+    if (pose === 'walk') return { url: '/sprites/poses/default-phone.png', angleDeg: -5, recolor, crown };
+    return { url: '/sprites/poses/default-phone.png', recolor, crown };
   }
 
   switch (pose) {
     case 'front':
-      return { url: '/sprites/poses/default-front.png' };
+      return { url: '/sprites/poses/default-front.png', recolor, crown };
     case 'left':
-      return { url: '/sprites/poses/default-left.png' };
+      return { url: '/sprites/poses/default-left.png', recolor, crown };
     case 'right':
-      return { url: '/sprites/poses/default-right.png' };
+      return { url: '/sprites/poses/default-right.png', recolor, crown };
     case 'back':
-      return { url: '/sprites/poses/default-back.png' };
+      return { url: '/sprites/poses/default-back.png', recolor, crown };
     case 'smile':
-      return { url: '/sprites/poses/default-smile.png' };
+      return { url: '/sprites/poses/default-smile.png', recolor, crown };
     case 'wave':
-      return { url: '/sprites/poses/default-wave.png' };
+      return { url: '/sprites/poses/default-wave.png', recolor, crown };
     case 'jump':
-      return { url: '/sprites/poses/default-jump.png' };
+      return { url: '/sprites/poses/default-jump.png', recolor, crown };
     case 'fly':
-      return { url: '/sprites/poses/default-peace.png', offsetYRatio: -0.07, angleDeg: -7 };
+      return { url: '/sprites/poses/default-peace.png', offsetYRatio: -0.07, angleDeg: -7, recolor, crown };
     case 'walk':
-      return { url: '/sprites/poses/default-walk.png' };
+      return { url: '/sprites/poses/default-walk.png', recolor, crown };
     case 'love':
-      return { url: '/sprites/poses/default-heart.png' };
+      return { url: '/sprites/poses/default-heart.png', recolor, crown };
     case 'wish':
-      return { url: '/sprites/poses/default-wish.png' };
+      return { url: '/sprites/poses/default-wish.png', recolor, crown };
   }
 }
 
@@ -187,10 +293,18 @@ export function resolveNandaPose(nandaPose: NandaPose, decaPose: Pose, holdPhone
   }
 }
 
-/** Memetakan pose Nanda untuk mode Photobooth Foto Berdua (termasuk mode Otomatis selaras pose Deca). */
-export function getNandaPoseAssetSpec(nandaPose: NandaPose, decaPose: Pose, holdPhone = false): PoseAssetSpec {
+/** Memetakan pose Nanda untuk mode Photobooth Foto Berdua (termasuk sinkronisasi baju couple). */
+export function getNandaPoseAssetSpec(
+  nandaPose: NandaPose,
+  decaPose: Pose,
+  holdPhone = false,
+  outfit: OutfitKey = 'default',
+): PoseAssetSpec {
   const resolved = resolveNandaPose(nandaPose, decaPose, holdPhone);
-  return { url: `/sprites/poses/nanda-${resolved}.png` };
+  return {
+    url: `/sprites/poses/nanda-${resolved}.png`,
+    recolor: outfit === 'default' ? undefined : outfit,
+  };
 }
 
 /** Menyelesaikan pose Naca aktual saat mode Otomatis dipilih agar selaras dengan pose Deca. */
@@ -217,9 +331,16 @@ export function resolveNacaPose(nacaPose: NacaPose, decaPose: Pose): NacaManualP
   }
 }
 
-export function getNacaPoseAssetSpec(nacaPose: NacaPose, decaPose: Pose): PoseAssetSpec {
+export function getNacaPoseAssetSpec(
+  nacaPose: NacaPose,
+  decaPose: Pose,
+  outfit: OutfitKey = 'default',
+): PoseAssetSpec {
   const resolved = resolveNacaPose(nacaPose, decaPose);
-  return { url: `/sprites/poses/naca-${resolved}.png` };
+  return {
+    url: `/sprites/poses/naca-${resolved}.png`,
+    recolor: outfit === 'default' ? undefined : outfit,
+  };
 }
 
 export function getCachedPoseImage(url: string): HTMLImageElement | null {
@@ -250,7 +371,7 @@ export function loadPoseImage(url: string): Promise<HTMLImageElement | null> {
   return p;
 }
 
-/** Menggambar PNG chibi ilustrasi ke Canvas2D dengan penyesuaian proporsi & transformasi lembut. */
+/** Menggambar PNG chibi ilustrasi ke Canvas2D dengan penyesuaian proporsi, baju couple, & mahkota. */
 export function drawPoseImage(
   ctx: CanvasRenderingContext2D,
   img: HTMLImageElement,
@@ -268,12 +389,25 @@ export function drawPoseImage(
   if (spec.angleDeg) ctx.rotate((spec.angleDeg * Math.PI) / 180);
   if (spec.flipX) ctx.scale(-1, 1);
 
+  const source: CanvasImageSource = spec.recolor
+    ? getRecoloredPoseCanvas(img, spec.url, spec.recolor)
+    : img;
+
   const iw = img.naturalWidth || img.width;
   const ih = img.naturalHeight || img.height;
   const scale = Math.min(dw / iw, dh / ih);
   const rw = iw * scale;
   const rh = ih * scale;
-  ctx.drawImage(img, -rw / 2, dh / 2 - rh, rw, rh);
+  const drawY = dh / 2 - rh;
+  ctx.drawImage(source, -rw / 2, drawY, rw, rh);
+
+  if (spec.crown) {
+    const topRatio = spec.url.includes('jump') ? 0.005 : 0.07;
+    const crownW = rw * 0.27;
+    const crownH = crownW * (16 / 24);
+    const headTopY = drawY + rh * topRatio;
+    drawBirthdayCrownOverlay(ctx, -crownW / 2, headTopY - crownH * 0.72, crownW, crownH);
+  }
   ctx.restore();
 }
 
