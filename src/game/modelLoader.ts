@@ -20,9 +20,11 @@ function loadTemplate(url: string): Promise<THREE.Group> {
             const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
             for (const m of mats) {
               if (m instanceof THREE.MeshStandardMaterial) {
-                // Pastikan tekstur warna sRGB terlihat hangat & tidak terlalu mengilap
-                m.roughness = Math.max(m.roughness, 0.72);
-                m.metalness = Math.min(m.metalness, 0.12);
+                if (m.name !== 'WindowGlass' && m.name !== 'LanternGlass' && m.name !== 'BrassHardware') {
+                  // Pastikan tekstur warna sRGB terlihat hangat & tidak terlalu mengilap
+                  m.roughness = Math.max(m.roughness, 0.72);
+                  m.metalness = Math.min(m.metalness, 0.12);
+                }
               }
             }
           }
@@ -59,6 +61,10 @@ export interface PlaceModelOpts {
   receiveShadow?: boolean;
   /** Sembunyikan objek fallback sementara setelah model .glb berhasil dimuat. */
   hideOnLoad?: THREE.Object3D[];
+  /** Pertahankan titik origin asli dari Blender (tanpa auto-center bounding box — penting untuk engsel pintu/rumah). */
+  exactOrigin?: boolean;
+  /** Callback setelah model .glb berhasil dimuat dan dipasang ke scene. */
+  onLoad?: (root: THREE.Group) => void;
 }
 
 /**
@@ -106,36 +112,42 @@ export function placeModel(
         });
       }
 
-      // Hitung bounding box mentah lalu pusatkan X/Z dan tempelkan alas ke y=0
-      const box = new THREE.Box3().setFromObject(clone);
-      const size = new THREE.Vector3();
-      const center = new THREE.Vector3();
-      box.getSize(size);
-      box.getCenter(center);
-
       const pivot = new THREE.Group();
-      clone.position.set(-center.x, -box.min.y, -center.z);
-      pivot.add(clone);
+      if (opts.exactOrigin) {
+        pivot.add(clone);
+        if (opts.scale) pivot.scale.setScalar(opts.scale);
+      } else {
+        // Hitung bounding box mentah lalu pusatkan X/Z dan tempelkan alas ke y=0
+        const box = new THREE.Box3().setFromObject(clone);
+        const size = new THREE.Vector3();
+        const center = new THREE.Vector3();
+        box.getSize(size);
+        box.getCenter(center);
 
-      if (opts.fitBox) {
-        const [tw, th, td] = opts.fitBox;
-        pivot.scale.set(
-          size.x > 0.001 ? tw / size.x : 1,
-          size.y > 0.001 ? th / size.y : 1,
-          size.z > 0.001 ? td / size.z : 1,
-        );
-      } else if (opts.targetHeight && size.y > 0.001) {
-        pivot.scale.setScalar(opts.targetHeight / size.y);
-      } else if (opts.targetWidth && size.x > 0.001) {
-        pivot.scale.setScalar(opts.targetWidth / size.x);
-      } else if (opts.scale) {
-        pivot.scale.setScalar(opts.scale);
+        clone.position.set(-center.x, -box.min.y, -center.z);
+        pivot.add(clone);
+
+        if (opts.fitBox) {
+          const [tw, th, td] = opts.fitBox;
+          pivot.scale.set(
+            size.x > 0.001 ? tw / size.x : 1,
+            size.y > 0.001 ? th / size.y : 1,
+            size.z > 0.001 ? td / size.z : 1,
+          );
+        } else if (opts.targetHeight && size.y > 0.001) {
+          pivot.scale.setScalar(opts.targetHeight / size.y);
+        } else if (opts.targetWidth && size.x > 0.001) {
+          pivot.scale.setScalar(opts.targetWidth / size.x);
+        } else if (opts.scale) {
+          pivot.scale.setScalar(opts.scale);
+        }
       }
 
       holder.add(pivot);
       opts.hideOnLoad?.forEach((o) => {
         o.visible = false;
       });
+      opts.onLoad?.(clone);
     })
     .catch(() => {
       // Jika .glb gagal dimuat, objek fallback tetap tampil tanpa error runtime

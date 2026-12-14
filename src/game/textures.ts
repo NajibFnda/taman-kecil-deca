@@ -45,29 +45,29 @@ function makeCanvas(w: number, h: number, draw: (ctx: CanvasRenderingContext2D, 
 }
 
 export function makeTextures() {
-  // Rumput hijau zamrud lembut bergaya diorama
+  // Rumput padang segar cerah bergaya storybook (cocok video referensi!)
   const grass = smoothTexture(
     makeCanvas(
       128,
       128,
       (ctx, r) => {
-        ctx.fillStyle = '#3f8f3b';
+        ctx.fillStyle = '#56ba33';
         ctx.fillRect(0, 0, 128, 128);
-        for (let i = 0; i < 180; i++) {
-          ctx.fillStyle = r() > 0.5 ? 'rgba(92, 168, 72, 0.35)' : 'rgba(42, 108, 45, 0.32)';
+        for (let i = 0; i < 120; i++) {
+          ctx.fillStyle = r() > 0.45 ? 'rgba(114, 212, 68, 0.24)' : 'rgba(66, 158, 42, 0.18)';
           ctx.beginPath();
-          ctx.ellipse(r() * 128, r() * 128, 4 + r() * 8, 2 + r() * 4, r() * Math.PI, 0, Math.PI * 2);
+          ctx.ellipse(r() * 128, r() * 128, 7 + r() * 12, 4 + r() * 7, r() * Math.PI, 0, Math.PI * 2);
           ctx.fill();
         }
-        // Helai rumput halus
-        ctx.strokeStyle = 'rgba(116, 194, 88, 0.45)';
-        ctx.lineWidth = 1.5;
-        for (let i = 0; i < 65; i++) {
+        // Helai rumput halus tipis menyala hangat
+        ctx.strokeStyle = 'rgba(164, 236, 102, 0.42)';
+        ctx.lineWidth = 1.4;
+        for (let i = 0; i < 42; i++) {
           const x = r() * 128;
           const y = r() * 128;
           ctx.beginPath();
           ctx.moveTo(x, y);
-          ctx.lineTo(x + (r() - 0.5) * 4, y - 5 - r() * 4);
+          ctx.lineTo(x + (r() - 0.5) * 3.5, y - 4.5 - r() * 3.5);
           ctx.stroke();
         }
       },
@@ -81,12 +81,12 @@ export function makeTextures() {
       128,
       128,
       (ctx, r) => {
-        ctx.fillStyle = '#489942';
+        ctx.fillStyle = '#5fc339';
         ctx.fillRect(0, 0, 128, 128);
-        for (let i = 0; i < 160; i++) {
-          ctx.fillStyle = r() > 0.5 ? 'rgba(104, 180, 82, 0.35)' : 'rgba(50, 118, 52, 0.28)';
+        for (let i = 0; i < 110; i++) {
+          ctx.fillStyle = r() > 0.45 ? 'rgba(128, 224, 78, 0.24)' : 'rgba(72, 168, 46, 0.16)';
           ctx.beginPath();
-          ctx.ellipse(r() * 128, r() * 128, 5 + r() * 8, 2.5 + r() * 4, r() * Math.PI, 0, Math.PI * 2);
+          ctx.ellipse(r() * 128, r() * 128, 8 + r() * 12, 4 + r() * 7, r() * Math.PI, 0, Math.PI * 2);
           ctx.fill();
         }
       },
@@ -95,26 +95,24 @@ export function makeTextures() {
     true,
   );
 
-  // Jalan batu halus berwarna krem-kelabu hangat
+  // Jalan setapak pasir krem-peach hangat halus (persis jalan setapak di video referensi!)
   const path = smoothTexture(
     makeCanvas(
       128,
       128,
       (ctx, r) => {
-        ctx.fillStyle = '#c4b8aa';
+        ctx.fillStyle = '#e3cfa9';
         ctx.fillRect(0, 0, 128, 128);
-        for (let i = 0; i < 320; i++) {
-          ctx.fillStyle = r() > 0.5 ? 'rgba(232, 224, 214, 0.35)' : 'rgba(145, 134, 122, 0.28)';
-          ctx.fillRect(r() * 128, r() * 128, 2 + r() * 3, 2 + r() * 3);
-        }
-        // Garis sambungan ubin halus
-        ctx.strokeStyle = 'rgba(128, 118, 108, 0.22)';
-        ctx.lineWidth = 1.5;
-        for (let y = 0; y < 128; y += 32) {
+        for (let i = 0; i < 130; i++) {
+          ctx.fillStyle = r() > 0.48 ? 'rgba(246, 232, 204, 0.30)' : 'rgba(196, 171, 134, 0.24)';
           ctx.beginPath();
-          ctx.moveTo(0, y);
-          ctx.lineTo(128, y);
-          ctx.stroke();
+          ctx.ellipse(r() * 128, r() * 128, 5 + r() * 9, 3 + r() * 5, r() * Math.PI, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        // Butiran pasir hangat super lembut
+        for (let i = 0; i < 95; i++) {
+          ctx.fillStyle = r() > 0.5 ? 'rgba(255, 246, 226, 0.34)' : 'rgba(178, 150, 114, 0.22)';
+          ctx.fillRect(r() * 128, r() * 128, 2, 2);
         }
       },
       7,
@@ -122,7 +120,7 @@ export function makeTextures() {
     true,
   );
 
-  // Papan kayu dek & jembatan
+  // Papan kayu hangat dek & jembatan
   const planks = smoothTexture(
     makeCanvas(
       128,
@@ -131,16 +129,14 @@ export function makeTextures() {
         const rows = 6;
         const rh = 128 / rows;
         for (let i = 0; i < rows; i++) {
-          const shades = ['#b47a47', '#a86e3d', '#bc834f', '#ae7442'];
+          const shades = ['#be895a', '#b27d4f', '#c69262', '#b68153'];
           ctx.fillStyle = shades[i % shades.length];
           ctx.fillRect(0, i * rh, 128, rh);
-          ctx.fillStyle = 'rgba(72, 42, 20, 0.45)';
+          ctx.fillStyle = 'rgba(66, 38, 18, 0.52)';
           ctx.fillRect(0, (i + 1) * rh - 2, 128, 2);
-          // Sambungan vertikal acak
           const sx = 18 + Math.floor(r() * 90);
           ctx.fillRect(sx, i * rh, 2, rh);
-          // Serat kayu halus
-          ctx.strokeStyle = 'rgba(255, 224, 186, 0.14)';
+          ctx.strokeStyle = 'rgba(255, 230, 194, 0.16)';
           ctx.lineWidth = 1;
           ctx.beginPath();
           ctx.moveTo(0, i * rh + rh * 0.35);
@@ -153,7 +149,7 @@ export function makeTextures() {
     true,
   );
 
-  // Lantai kayu madu ruang tamu
+  // Lantai kayu madu hangat ruang tamu (cocok frame interior video referensi!)
   const floor = smoothTexture(
     makeCanvas(
       128,
@@ -162,15 +158,15 @@ export function makeTextures() {
         const rows = 5;
         const rh = 128 / rows;
         for (let i = 0; i < rows; i++) {
-          const shades = ['#c58b55', '#be834d', '#cd935c', '#c18751'];
+          const shades = ['#ca8d54', '#c2844c', '#d1955c', '#c58850'];
           ctx.fillStyle = shades[i % shades.length];
           ctx.fillRect(0, i * rh, 128, rh);
-          ctx.fillStyle = 'rgba(104, 62, 32, 0.42)';
+          ctx.fillStyle = 'rgba(90, 50, 24, 0.48)';
           ctx.fillRect(0, (i + 1) * rh - 1.8, 128, 1.8);
           const sx = ((i * 47 + 22) % 104) + 12;
           ctx.fillRect(sx, i * rh, 1.8, rh);
           for (let g = 0; g < 3; g++) {
-            ctx.fillStyle = 'rgba(255, 232, 198, 0.1)';
+            ctx.fillStyle = 'rgba(255, 236, 202, 0.13)';
             ctx.fillRect(0, i * rh + 4 + r() * (rh - 8), 128, 1.5);
           }
         }
@@ -180,23 +176,23 @@ export function makeTextures() {
     true,
   );
 
-  // Air sungai lembut berkilau
+  // Air sungai biru-toska cerah jernih (persis sungai di video referensi!)
   const water = smoothTexture(
     makeCanvas(
       128,
       128,
       (ctx, r) => {
-        ctx.fillStyle = '#4da1cc';
+        ctx.fillStyle = '#65d0c5';
         ctx.fillRect(0, 0, 128, 128);
-        for (let i = 0; i < 40; i++) {
-          ctx.fillStyle = r() > 0.5 ? 'rgba(110, 192, 228, 0.35)' : 'rgba(54, 134, 178, 0.3)';
+        for (let i = 0; i < 36; i++) {
+          ctx.fillStyle = r() > 0.45 ? 'rgba(142, 235, 224, 0.34)' : 'rgba(72, 182, 174, 0.28)';
           ctx.beginPath();
-          ctx.ellipse(r() * 128, r() * 128, 14 + r() * 16, 2.5 + r() * 2.5, 0, 0, Math.PI * 2);
+          ctx.ellipse(r() * 128, r() * 128, 16 + r() * 18, 2.5 + r() * 2.5, 0, 0, Math.PI * 2);
           ctx.fill();
         }
-        ctx.fillStyle = 'rgba(225, 246, 255, 0.65)';
-        for (let i = 0; i < 16; i++) {
-          ctx.fillRect(r() * 114, r() * 124, 10 + r() * 12, 2);
+        ctx.fillStyle = 'rgba(240, 255, 252, 0.72)';
+        for (let i = 0; i < 14; i++) {
+          ctx.fillRect(r() * 112, r() * 124, 11 + r() * 13, 2);
         }
       },
       17,
@@ -204,20 +200,20 @@ export function makeTextures() {
     true,
   );
 
-  // Genteng atap terakota hangat
+  // Genteng atap hijau-lumut storybook (serasi dengan model rumah Blender!)
   const roof = smoothTexture(
     makeCanvas(128, 128, (ctx) => {
       const rows = 6;
       const rh = 128 / rows;
       for (let row = 0; row < rows; row++) {
-        ctx.fillStyle = row % 2 ? '#9e3e2d' : '#ab4633';
+        ctx.fillStyle = row % 2 ? '#3d5e2f' : '#466b35';
         ctx.fillRect(0, row * rh, 128, rh);
-        ctx.fillStyle = '#6f291c';
-        ctx.fillRect(0, (row + 1) * rh - 2.5, 128, 2.5);
-        ctx.fillStyle = 'rgba(244, 180, 148, 0.18)';
+        ctx.fillStyle = '#29401f';
+        ctx.fillRect(0, (row + 1) * rh - 2.2, 128, 2.2);
+        ctx.fillStyle = 'rgba(178, 218, 132, 0.16)';
         ctx.fillRect(0, row * rh, 128, 2);
         const off = row % 2 ? 16 : 0;
-        ctx.fillStyle = 'rgba(92, 32, 22, 0.45)';
+        ctx.fillStyle = 'rgba(32, 50, 24, 0.42)';
         for (let x = off; x < 128; x += 32) {
           ctx.fillRect(x, row * rh, 2, rh);
         }
@@ -226,17 +222,19 @@ export function makeTextures() {
     true,
   );
 
-  // Dinding plester putih krem bersih
+  // Dinding plester putih krem gading bersih hangat
   const plaster = smoothTexture(
     makeCanvas(
       128,
       128,
       (ctx, r) => {
-        ctx.fillStyle = '#eceae3';
+        ctx.fillStyle = '#f2ece0';
         ctx.fillRect(0, 0, 128, 128);
-        for (let i = 0; i < 200; i++) {
-          ctx.fillStyle = r() > 0.5 ? 'rgba(255,255,255,0.28)' : 'rgba(198,190,176,0.2)';
-          ctx.fillRect(r() * 128, r() * 128, 4, 4);
+        for (let i = 0; i < 90; i++) {
+          ctx.fillStyle = r() > 0.5 ? 'rgba(255,255,255,0.22)' : 'rgba(212,202,184,0.14)';
+          ctx.beginPath();
+          ctx.ellipse(r() * 128, r() * 128, 6 + r() * 8, 4 + r() * 6, r() * Math.PI, 0, Math.PI * 2);
+          ctx.fill();
         }
       },
       19,
@@ -244,21 +242,24 @@ export function makeTextures() {
     true,
   );
 
-  // Batu dinding penahan & anak tangga
+  // Batu papan dinding penahan & anak tangga hangat (layered flagstone persis video referensi!)
   const stone = smoothTexture(
     makeCanvas(
       128,
       128,
       (ctx, r) => {
-        ctx.fillStyle = '#666b75';
+        ctx.fillStyle = '#5a534b';
         ctx.fillRect(0, 0, 128, 128);
-        for (let row = 0; row < 4; row++) {
-          const off = row % 2 ? 18 : 0;
-          for (let x = -off; x < 128; x += 40) {
-            ctx.fillStyle = r() > 0.5 ? '#878d98' : '#7c828d';
-            ctx.fillRect(x + 2, row * 32 + 2, 36, 28);
-            ctx.fillStyle = 'rgba(220, 226, 236, 0.25)';
-            ctx.fillRect(x + 2, row * 32 + 2, 36, 3);
+        const rows = 6;
+        const rh = 128 / rows;
+        for (let row = 0; row < rows; row++) {
+          const off = row % 2 ? 22 : 0;
+          for (let x = -off; x < 128; x += 48) {
+            const shades = ['#b8b0a3', '#aea699', '#c1b9ac', '#a59d90'];
+            ctx.fillStyle = shades[Math.floor(r() * shades.length)];
+            ctx.fillRect(x + 1.5, row * rh + 1.5, 45, rh - 3);
+            ctx.fillStyle = 'rgba(245, 240, 232, 0.28)';
+            ctx.fillRect(x + 1.5, row * rh + 1.5, 45, 2.5);
           }
         }
       },
@@ -267,21 +268,21 @@ export function makeTextures() {
     true,
   );
 
-  // Bata hangat perapian ruang tamu
+  // Bata terakota hangat perapian ruang tamu (cocok interior video referensi!)
   const brick = smoothTexture(
     makeCanvas(
       128,
       128,
       (ctx, r) => {
-        ctx.fillStyle = '#5c4134';
+        ctx.fillStyle = '#6c4938';
         ctx.fillRect(0, 0, 128, 128);
-        const shades = ['#985f44', '#8b5239', '#a56b4d', '#7f4932'];
+        const shades = ['#be724e', '#b06442', '#c97e59', '#a55b3b'];
         for (let row = 0; row < 8; row++) {
           const off = row % 2 ? 16 : 0;
           for (let x = -off; x < 128; x += 32) {
             ctx.fillStyle = shades[Math.floor(r() * shades.length)];
             ctx.fillRect(x + 1.5, row * 16 + 1.5, 29, 13);
-            ctx.fillStyle = 'rgba(255, 214, 184, 0.12)';
+            ctx.fillStyle = 'rgba(255, 224, 194, 0.16)';
             ctx.fillRect(x + 1.5, row * 16 + 1.5, 29, 2);
           }
         }
@@ -291,14 +292,23 @@ export function makeTextures() {
     true,
   );
 
-  // Dinding interior krem hangat bersih (gaya dollhouse)
+  // Dinding interior krem gading bersih lembut (gaya dollhouse video referensi!)
   const wallpaper = smoothTexture(
-    makeCanvas(128, 128, (ctx) => {
-      ctx.fillStyle = '#ece5d6';
-      ctx.fillRect(0, 0, 128, 128);
-      ctx.fillStyle = 'rgba(210, 198, 176, 0.35)';
-      for (let x = 0; x < 128; x += 16) ctx.fillRect(x, 0, 3, 128);
-    }),
+    makeCanvas(
+      128,
+      128,
+      (ctx, r) => {
+        ctx.fillStyle = '#f2ebdc';
+        ctx.fillRect(0, 0, 128, 128);
+        for (let i = 0; i < 65; i++) {
+          ctx.fillStyle = r() > 0.5 ? 'rgba(255, 252, 244, 0.22)' : 'rgba(218, 206, 184, 0.14)';
+          ctx.beginPath();
+          ctx.ellipse(r() * 128, r() * 128, 8 + r() * 10, 5 + r() * 7, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      },
+      37,
+    ),
     true,
   );
 

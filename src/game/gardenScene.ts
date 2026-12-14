@@ -200,12 +200,12 @@ export function buildGardenWorld(
     }
   > = {
     day: {
-      sky: new THREE.Color('#b6dcf0'),
-      hemiSky: new THREE.Color('#fffbf0'),
-      hemiGround: new THREE.Color('#4f8246'),
-      hemiInt: 0.96,
-      sunCol: new THREE.Color('#fff2d6'),
-      sunInt: 1.45,
+      sky: new THREE.Color('#c2e4f7'),
+      hemiSky: new THREE.Color('#fffdf6'),
+      hemiGround: new THREE.Color('#5a9848'),
+      hemiInt: 1.04,
+      sunCol: new THREE.Color('#fff4dc'),
+      sunInt: 1.5,
       sunOff: [15, 26, 14],
       lampInt: 0.45,
       bulbGlow: 0.25,
@@ -354,13 +354,14 @@ export function buildGardenWorld(
   const waterMat = track(new THREE.MeshStandardMaterial({ map: waterTex, roughness: 0.25, metalness: 0.08 }));
   addBox(88, 0.4, 2.6, waterMat, 0, -0.45, 9.5, false, true);
 
-  const curbMat = stdMat('#787e88', 0.9);
-  const curbLight = stdMat('#979da6', 0.88);
+  const curbMat = stdMat('#c7b597', 0.92);
+  const curbLight = stdMat('#dcd2c2', 0.88);
+  const riverBankMat = stdMat('#8d877d', 0.92);
   // Tepi batu sungai kiri & kanan celah jembatan (-1.85 .. +1.85)
-  addBox(42.15, 0.24, 0.34, curbMat, -22.925, -0.04, 10.8, false, true);
-  addBox(42.15, 0.24, 0.34, curbMat, 22.925, -0.04, 10.8, false, true);
-  addBox(42.15, 0.24, 0.34, curbMat, -22.925, -0.04, 8.2, false, true);
-  addBox(42.15, 0.24, 0.34, curbMat, 22.925, -0.04, 8.2, false, true);
+  addBox(42.15, 0.24, 0.34, riverBankMat, -22.925, -0.04, 10.8, false, true);
+  addBox(42.15, 0.24, 0.34, riverBankMat, 22.925, -0.04, 10.8, false, true);
+  addBox(42.15, 0.24, 0.34, riverBankMat, -22.925, -0.04, 8.2, false, true);
+  addBox(42.15, 0.24, 0.34, riverBankMat, 22.925, -0.04, 8.2, false, true);
 
   colliders.push(box(-44, -1.85, 8.2, 10.8));
   colliders.push(box(1.85, 44, 8.2, 10.8));
@@ -433,10 +434,10 @@ export function buildGardenWorld(
   colliders.push(box(-44, -2.1, -4.1, -3.2));
   colliders.push(box(2.1, 44, -4.1, -3.2));
 
-  // Tangga batu besar berpegangan menuju teras atas (z: -0.7 .. -3.7, center -2.2)
+  // Tangga batu papan bertingkat lebar hasil Blender menuju teras atas (z: -0.7 .. -3.7, center -2.2)
   const stairFallbackGroup = new THREE.Group();
   scene.add(stairFallbackGroup);
-  const stairMat = track(new THREE.MeshStandardMaterial({ map: track(repeated(tex.path, 2, 1)), roughness: 0.88 }));
+  const stairMat = track(new THREE.MeshStandardMaterial({ map: track(repeated(tex.stone, 2, 1)), roughness: 0.88 }));
   for (let i = 0; i < 6; i++) {
     const h = ((i + 1) / 6) * 1.2;
     const z = -0.9 - i * 0.5;
@@ -444,13 +445,13 @@ export function buildGardenWorld(
   }
   placeModel(
     scene,
-    '/models/town/stairs-wide-stone-handrail.glb',
+    '/models/stone-stairs.glb',
     {
       x: 0,
       y: 0,
       z: -2.2,
-      rotY: Math.PI / 2,
-      fitBox: [3.2, 1.65, 4.35],
+      rotY: 0,
+      fitBox: [4.22, 1.22, 3.22],
       hideOnLoad: [stairFallbackGroup],
     },
     isDisposed,
@@ -574,7 +575,7 @@ export function buildGardenWorld(
   placeFenceRun(-20.6, -21.6, 20.6, -21.6, 1.2);
 
   // ------------------------------------------------------------------
-  // 4. Pondok Hangat Besar (Teras Atas Tengah) + Pintu Berengsel 3D + Air Mancur & Kincir
+  // 4. Rumah Pondok Storybook Blender (Atap Limasan Hijau-Lumut, 4 Jendela 2x2, Pintu Berengsel 3D!)
   // ------------------------------------------------------------------
   const house = new THREE.Group();
   house.position.set(0, 1.2, -16.7);
@@ -584,8 +585,6 @@ export function buildGardenWorld(
   const roofMat = track(new THREE.MeshStandardMaterial({ map: track(repeated(tex.roof, 5.5, 2.4)), roughness: 0.85 }));
   const trimWood = stdMat('#3c2a20', 0.82);
   const doorWood = stdMat('#75472a', 0.76);
-  const doorInsetWood = stdMat('#5b341e', 0.8);
-  const brassMat = stdMat('#e4b94c', 0.32);
   const vestibuleFloorMat = track(
     new THREE.MeshStandardMaterial({ map: track(repeated(tex.floor, 1.5, 1.5)), roughness: 0.78 }),
   );
@@ -601,97 +600,87 @@ export function buildGardenWorld(
     }),
   );
 
-  // Pondasi batu lebar (11.4m x 6.4m) dengan celah ambang pintu rata lantai teras
-  addBox(11.4, 0.44, 4.1, stoneWallMat, 0, 0.22, -1.15, true, true, house);
-  addBox(4.65, 0.44, 2.3, stoneWallMat, -3.375, 0.22, 2.05, true, true, house);
-  addBox(4.65, 0.44, 2.3, stoneWallMat, 3.375, 0.22, 2.05, true, true, house);
+  // Material jendela & lentera dari model Blender agar otomatis berpendar kuning hangat saat Senja/Malam!
+  const cottageWindowMats: THREE.MeshStandardMaterial[] = [];
+  const cottageLanternMats: THREE.MeshStandardMaterial[] = [];
+  const registerBlenderGlowMats = (root: THREE.Group) => {
+    root.traverse((obj) => {
+      if (!(obj instanceof THREE.Mesh)) return;
+      const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+      const next = mats.map((m) => {
+        if (!(m instanceof THREE.MeshStandardMaterial)) return m;
+        if (m.name === 'WindowGlass') {
+          const copy = m.clone();
+          copy.emissive = new THREE.Color('#ffcf68');
+          copy.emissiveIntensity = 0;
+          disposables.push(copy);
+          cottageWindowMats.push(copy);
+          return copy;
+        }
+        if (m.name === 'LanternGlass') {
+          const copy = m.clone();
+          copy.emissive = new THREE.Color('#ffcf66');
+          copy.emissiveIntensity = 0.45;
+          disposables.push(copy);
+          cottageLanternMats.push(copy);
+          return copy;
+        }
+        return m;
+      });
+      obj.material = Array.isArray(obj.material) ? next : next[0];
+    });
+  };
 
-  // Dinding plester besar (10.8m x 3.9m x 6.1m) dengan bukaan lorong pintu depan 2.0m (muat daun pintu berayun penuh!)
-  addBox(10.8, 3.92, 3.98, plasterMat, 0, 2.38, -1.06, true, true, house);
-  addBox(4.45, 3.92, 2.12, plasterMat, -3.175, 2.38, 1.99, true, true, house);
-  addBox(4.45, 3.92, 2.12, plasterMat, 3.175, 2.38, 1.99, true, true, house);
-  addBox(1.94, 1.4, 2.12, plasterMat, 0, 3.64, 1.99, true, true, house);
+  // Fallback ringan sementara model GLB dimuat (<50ms)
+  const houseFallback = addBox(11.2, 3.8, 6.1, stdMat('#f2ece0', 0.9), 0, 1.9, 0, true, true, house);
+  placeModel(
+    house,
+    '/models/cottage-house.glb',
+    {
+      x: 0,
+      y: 0,
+      z: 0,
+      exactOrigin: true,
+      hideOnLoad: [houseFallback],
+      onLoad: registerBlenderGlowMats,
+    },
+    isDisposed,
+  );
 
-  // Ruang lorong masuk hangat (dalam 2.0m, terlihat saat daun pintu depan berayun terbuka tanpa tembus dinding!)
-  addBox(2.04, 0.16, 2.24, vestibuleFloorMat, 0, 0.08, 1.98, false, true, house);
-  addBox(1.94, 2.86, 0.12, vestibuleBackMat, 0, 1.54, 0.98, false, false, house);
-  addBox(0.1, 2.86, 2.08, vestibuleWallMat, -0.94, 1.54, 1.98, false, true, house);
-  addBox(0.1, 2.86, 2.08, vestibuleWallMat, 0.94, 1.54, 1.98, false, true, house);
-  addBox(1.94, 0.1, 2.08, vestibuleWallMat, 0, 2.92, 1.98, false, false, house);
+  // Alas berjalan rata di 2 anak tangga depan pintu rumah
+  walkables.push(addBox(2.6, 0.14, 0.92, invisibleWalkMat, 0, 0.08, 3.48, false, false, house));
+
+  // Ruang lorong masuk hangat di dalam rongga pintu Blender (terlihat saat pintu berayun terbuka!)
+  addBox(1.88, 0.14, 2.08, vestibuleFloorMat, 0, 0.07, 1.98, false, true, house);
+  addBox(1.86, 2.74, 0.12, vestibuleBackMat, 0, 1.5, 1.02, false, false, house);
+  addBox(0.08, 2.74, 1.98, vestibuleWallMat, -0.9, 1.5, 1.98, false, true, house);
+  addBox(0.08, 2.74, 1.98, vestibuleWallMat, 0.9, 1.5, 1.98, false, true, house);
+  addBox(1.86, 0.08, 1.98, vestibuleWallMat, 0, 2.86, 1.98, false, false, house);
   const vestibuleLight = new THREE.PointLight('#ffc875', 0, 8.5, 2);
   vestibuleLight.position.set(0, 2.15, 1.95);
   house.add(vestibuleLight);
 
-  // Aksen balok kayu cottage di sudut & rangka dinding
-  for (const bx of [-5.42, -1.04, 1.04, 5.42]) {
-    addBox(0.22, 3.95, 0.22, trimWood, bx, 2.38, 3.04, true, true, house);
-  }
-  for (const bx of [-5.42, 5.42]) {
-    addBox(0.22, 3.95, 0.22, trimWood, bx, 2.38, -3.02, true, true, house);
-  }
-  addBox(11.0, 0.2, 0.2, trimWood, 0, 4.3, 3.04, true, true, house);
-  addBox(11.0, 0.18, 0.2, trimWood, 0, 4.3, -3.02, true, true, house);
-  addBox(0.2, 0.2, 6.24, trimWood, -5.42, 4.3, 0, true, true, house);
-  addBox(0.2, 0.2, 6.24, trimWood, 5.42, 4.3, 0, true, true, house);
-
-  // Beranda kayu luas terbuka + pagar samping pendek & kanopi hujan ramping di atas kusen (agar pintu 100% jelas terlihat!)
-  const porchDeck = addBox(4.8, 0.18, 1.9, plankMat, 0, 0.09, 3.95, true, true, house);
-  const porchStep = addBox(3.5, 0.1, 0.56, plankMat, 0, 0.05, 5.04, true, true, house);
-  walkables.push(porchDeck, porchStep);
-  // Pagar kayu rendah di sisi kiri & kanan beranda
-  for (const px of [-2.28, 2.28]) {
-    addBox(0.16, 0.92, 0.16, trimWood, px, 0.58, 4.76, true, true, house);
-    addBox(0.16, 0.92, 0.16, trimWood, px, 0.58, 3.22, true, true, house);
-    addBox(0.14, 0.12, 1.66, trimWood, px, 0.98, 4.0, true, true, house);
-    addBox(0.1, 0.08, 1.62, trimWood, px, 0.56, 4.0, false, true, house);
-  }
-  // Kanopi hujan pelana ramping tepat di atas kusen pintu + penyangga siku kayu
-  for (const bx of [-1.22, 1.22]) {
-    const brace = addBox(0.12, 0.72, 0.14, trimWood, bx, 3.16, 3.36, true, false, house);
-    brace.rotation.x = 0.65;
-  }
-  const hoodL = addBox(1.52, 0.14, 0.86, roofMat, -0.66, 3.68, 3.42, true, true, house);
-  hoodL.rotation.z = 0.32;
-  const hoodR = addBox(1.52, 0.14, 0.86, roofMat, 0.66, 3.68, 3.42, true, true, house);
-  hoodR.rotation.z = -0.32;
-  addBox(0.18, 0.16, 0.94, trimWood, 0, 3.92, 3.42, true, true, house);
-
-  // Kusen pintu kayu & Pintu Depan Berengsel 3D yang benar-benar bisa berayun membuka ke dalam!
-  addBox(0.18, 2.84, 0.32, trimWood, -0.94, 1.56, 3.02, true, true, house);
-  addBox(0.18, 2.84, 0.32, trimWood, 0.94, 1.56, 3.02, true, true, house);
-  addBox(2.14, 0.22, 0.36, trimWood, 0, 2.98, 3.04, true, true, house);
-
-  const windowGlowMat = track(
-    new THREE.MeshBasicMaterial({
-      color: '#ffd778',
-      transparent: true,
-      opacity: 0,
-      depthWrite: false,
-    }),
-  );
-
+  // Daun Pintu Depan 4-Panel Berengsel 3D dari Blender (origin tepat di poros engsel kiri!)
   const frontDoorPivot = new THREE.Group();
-  frontDoorPivot.position.set(-0.85, 0.16, 2.96);
+  frontDoorPivot.position.set(-0.86, 0.14, 2.98);
   house.add(frontDoorPivot);
-  // Daun pintu kayu klasik berpanel + jendela kaca kecil + gagang kuningan kedua sisi
-  addBox(1.7, 2.72, 0.14, doorWood, 0.85, 1.36, 0, true, true, frontDoorPivot);
-  addBox(1.42, 0.88, 0.17, doorInsetWood, 0.85, 0.68, 0, false, true, frontDoorPivot);
-  addBox(0.56, 0.68, 0.19, doorWood, 0.5, 0.68, 0, false, true, frontDoorPivot);
-  addBox(0.56, 0.68, 0.19, doorWood, 1.2, 0.68, 0, false, true, frontDoorPivot);
-  // Jendela kaca kecil di bagian atas daun pintu
-  addBox(0.86, 0.84, 0.17, trimWood, 0.85, 1.98, 0, false, false, frontDoorPivot);
-  addBox(0.68, 0.68, 0.19, stdMat('#9fc8dc', 0.25), 0.85, 1.98, 0, false, false, frontDoorPivot);
-  addBox(0.68, 0.68, 0.2, windowGlowMat, 0.85, 1.98, 0, false, false, frontDoorPivot);
-  addBox(0.06, 0.7, 0.21, trimWood, 0.85, 1.98, 0, false, false, frontDoorPivot);
-  addBox(0.7, 0.06, 0.21, trimWood, 0.85, 1.98, 0, false, false, frontDoorPivot);
-  // Gagang pintu kuningan depan & belakang + engsel samping kiri
-  addMesh(new THREE.SphereGeometry(0.085, 10, 10), brassMat, 1.48, 1.26, 0.13, false, false, frontDoorPivot);
-  addMesh(new THREE.SphereGeometry(0.085, 10, 10), brassMat, 1.48, 1.26, -0.13, false, false, frontDoorPivot);
-  addBox(0.08, 0.22, 0.18, brassMat, 0.04, 0.56, 0.01, false, false, frontDoorPivot);
-  addBox(0.08, 0.22, 0.18, brassMat, 0.04, 2.22, 0.01, false, false, frontDoorPivot);
+  const doorFallback = addBox(1.72, 2.72, 0.13, doorWood, 0.86, 1.36, 0, true, true, frontDoorPivot);
+  placeModel(
+    frontDoorPivot,
+    '/models/cottage-door.glb',
+    {
+      x: 0,
+      y: 0,
+      z: 0,
+      exactOrigin: true,
+      hideOnLoad: [doorFallback],
+    },
+    isDisposed,
+  );
 
   let frontDoorCurrent = 0;
   let frontDoorTarget = 0;
+  let curWindowGlow = 0;
   const setFrontDoorTarget = (open: number, instant = false) => {
     frontDoorTarget = THREE.MathUtils.clamp(open, 0, 1);
     if (instant) {
@@ -702,74 +691,34 @@ export function buildGardenWorld(
     }
   };
 
-  const doorHit = addBox(2.1, 2.8, 0.7, invisibleWalkMat, 0, 1.5, 3.05, false, false, house);
+  const doorHit = addBox(2.1, 2.8, 0.85, invisibleWalkMat, 0, 1.5, 3.12, false, false, house);
 
-  // Jendela besar berdaun kayu + pot bunga jendela di sayap kiri & kanan rumah
-  for (const wx of [-3.35, 3.35]) {
-    placeModel(
-      house,
-      '/models/town/wall-wood-window-shutters.glb',
-      { x: wx, y: 0.44, z: 3.06, rotY: Math.PI / 2, fitBox: [0.3, 3.55, 2.85] },
-      isDisposed,
-    );
-    addBox(1.32, 1.48, 0.05, windowGlowMat, wx, 2.22, 3.12, false, false, house);
-    // Kotak bunga kayu di bawah jendela
-    addBox(1.58, 0.26, 0.34, trimWood, wx, 1.24, 3.22, true, true, house);
-    for (let b = -1; b <= 1; b++) {
-      addMesh(new THREE.SphereGeometry(0.14, 8, 8), stdMat('#418744', 0.85), wx + b * 0.42, 1.42, 3.22, false, false, house);
-      addMesh(
-        new THREE.SphereGeometry(0.08, 8, 8),
-        stdMat(b === 0 ? '#f7d55e' : '#e87484', 0.65),
-        wx + b * 0.42,
-        1.52,
-        3.28,
-        false,
-        false,
-        house,
-      );
+  // Rumpun semak berbunga putih mungil di kiri-kanan jalan depan rumah (persis frame video referensi!)
+  const whiteBloomGeo = track(new THREE.SphereGeometry(0.085, 7, 7));
+  const whiteBloomMat = stdMat('#fffcf4', 0.6, '#fff8e8', 0.12);
+  const hedgeLeafMat = stdMat('#2e6f2c', 0.88);
+  for (const side of [-1, 1]) {
+    for (let k = 0; k < 4; k++) {
+      const bx = side * (2.25 + (k % 2) * 0.42);
+      const bz = -5.15 - k * 0.72;
+      const bush = addMesh(new THREE.DodecahedronGeometry(0.46 + (k % 2) * 0.08, 1), hedgeLeafMat, bx, 1.48, bz, true, true);
+      bush.scale.set(1.15, 0.76, 1.05);
+      for (let f = 0; f < 6; f++) {
+        const ang = (f / 6) * Math.PI * 2 + k;
+        addMesh(
+          whiteBloomGeo,
+          whiteBloomMat,
+          bx + Math.cos(ang) * 0.34,
+          1.66 + (f % 2) * 0.09,
+          bz + Math.sin(ang) * 0.28,
+          false,
+          false,
+        );
+      }
     }
   }
-  // Jendela dinding samping timur & barat agar rumah terlihat megah dari segala sudut
-  for (const sx of [-5.42, 5.42]) {
-    const sign = sx < 0 ? -1 : 1;
-    addBox(0.14, 1.56, 1.48, trimWood, sx + sign * 0.04, 2.3, -0.25, true, true, house);
-    addBox(0.16, 1.32, 1.24, stdMat('#9fc8dc', 0.25), sx + sign * 0.05, 2.3, -0.25, false, false, house);
-    addBox(0.18, 1.32, 1.24, windowGlowMat, sx + sign * 0.06, 2.3, -0.25, false, false, house);
-    addBox(0.2, 1.36, 0.08, trimWood, sx + sign * 0.07, 2.3, -0.25, false, false, house);
-    addBox(0.2, 0.08, 1.28, trimWood, sx + sign * 0.07, 2.3, -0.25, false, false, house);
-  }
 
-  // Lampu dinding hangat di kiri-kanan pintu depan
-  const porchBulbMat = track(
-    new THREE.MeshStandardMaterial({
-      color: '#fff4cc',
-      emissive: new THREE.Color('#ffcf66'),
-      emissiveIntensity: 0.4,
-      roughness: 0.3,
-    }),
-  );
-  for (const lx of [-1.42, 1.42]) {
-    addBox(0.14, 0.14, 0.24, trimWood, lx, 2.48, 3.16, false, false, house);
-    addMesh(new THREE.SphereGeometry(0.13, 8, 8), porchBulbMat, lx, 2.34, 3.24, false, false, house);
-  }
-
-  // Atap pelana besar dengan loteng (dormer) & cerobong asap batu
-  const leftSlope = addBox(12.2, 0.28, 4.7, roofMat, 0, 5.5, -1.75, true, true, house);
-  leftSlope.rotation.x = -0.52;
-  const rightSlope = addBox(12.2, 0.28, 4.7, roofMat, 0, 5.5, 1.75, true, true, house);
-  rightSlope.rotation.x = 0.52;
-  addBox(12.35, 0.26, 0.38, trimWood, 0, 6.58, 0, true, true, house);
-  const gableGeo = new THREE.ConeGeometry(4.5, 2.2, 4);
-  gableGeo.rotateY(Math.PI / 4);
-  addMesh(gableGeo, plasterMat, 0, 5.34, 0, true, true, house).scale.set(1.68, 1.0, 0.94);
-
-  placeModel(house, '/models/town/roof-window.glb', { x: 0, y: 4.68, z: 2.02, rotY: Math.PI / 2, scale: 2.15 }, isDisposed);
-  placeModel(house, '/models/town/chimney.glb', { x: 3.65, y: 4.85, z: -0.95, scale: 2.65 }, isDisposed);
-  placeModel(house, '/models/town/chimney-top.glb', { x: 3.65, y: 7.35, z: -0.95, scale: 2.65 }, isDisposed);
-
-  colliders.push(boxAt(0, -16.7, 11.4, 6.5));
-  colliders.push(boxAt(-2.28, -12.7, 0.32, 1.75));
-  colliders.push(boxAt(2.28, -12.7, 0.32, 1.75));
+  colliders.push(boxAt(0, -16.7, 11.4, 6.2));
   interactables.push({
     id: 'door',
     pos: new THREE.Vector3(0, 1.2, -13.1),
@@ -778,12 +727,13 @@ export function buildGardenWorld(
     hit: [doorHit, frontDoorPivot],
   });
 
+  // Asap putih lembut keluar dari cerobong batu kiri-belakang model rumah Blender
   const smokePuffs: THREE.Mesh[] = [];
   const smokeMat = track(
     new THREE.MeshStandardMaterial({ color: '#fbf7f0', transparent: true, opacity: 0.65, roughness: 1 }),
   );
   for (let i = 0; i < 4; i++) {
-    smokePuffs.push(addMesh(new THREE.DodecahedronGeometry(0.32, 1), smokeMat, 3.65, 9.2 + i * 0.75, -17.65, false, false));
+    smokePuffs.push(addMesh(new THREE.DodecahedronGeometry(0.3, 1), smokeMat, -1.75, 8.2 + i * 0.7, -17.25, false, false));
   }
 
   // Taman Air Mancur Harapan + Taman Bunga Pink Melingkar (Teras Atas Timur)
@@ -2111,7 +2061,7 @@ export function buildGardenWorld(
     placeModel(scene, '/models/nature/grass_leafs.glb', { x: gx, y: gy, z: gz, scale: 2.3, recolor: NATURE_RECOLOR, castShadow: false }, isDisposed);
   }
 
-  // Lentera jalan Kenney Fantasy Town Kit + bola pendar + cahaya hangat malam hari
+  // Lampu jalan besi hitam klasik bergaya lentera hasil Blender + cahaya hangat malam hari
   const lampLights: THREE.PointLight[] = [];
   const lanternBulbMat = track(
     new THREE.MeshStandardMaterial({
@@ -2135,16 +2085,17 @@ export function buildGardenWorld(
     [5.7, -12.2, 1.2],
     [-7.2, -11.4, 1.2],
   ];
-  const bulbGeo = track(new THREE.SphereGeometry(0.19, 10, 10));
   lampCoords.forEach(([lx, lz, ly], idx) => {
-    placeModel(scene, '/models/town/lantern.glb', { x: lx, y: ly, z: lz, targetHeight: 2.9 }, isDisposed);
-    const bulb = new THREE.Mesh(bulbGeo, lanternBulbMat);
-    bulb.position.set(lx, ly + 2.52, lz);
-    scene.add(bulb);
-    colliders.push(boxAt(lx, lz, 0.45, 0.45));
+    placeModel(
+      scene,
+      '/models/lantern-lamp.glb',
+      { x: lx, y: ly, z: lz, targetHeight: 3.05, onLoad: registerBlenderGlowMats },
+      isDisposed,
+    );
+    colliders.push(boxAt(lx, lz, 0.42, 0.42));
     if (idx === 0 || idx === 2 || idx === 3 || idx === 5 || idx === 9 || idx === 10) {
       const pl = new THREE.PointLight('#ffdf96', 0.5, 13.5, 2);
-      pl.position.set(lx, ly + 2.55, lz);
+      pl.position.set(lx, ly + 2.65, lz);
       scene.add(pl);
       lampLights.push(pl);
     }
@@ -2421,7 +2372,7 @@ export function buildGardenWorld(
         { x: -2.25, z: -6.55, neighbors: [1, 3] },
         { x: -6.65, z: -9.3, neighbors: [1], napSpot: true },
       ],
-      { x: 1.12, y: 1.38, z: -12.78, faceRight: false },
+      { x: 1.52, y: 1.24, z: -13.14, faceRight: false },
       getAsepPetSeq,
     ),
     // Ucup (kucing mujaer): main di alun-alun tengah dekat Arcade & Pasar, berteduh di bawah kanopi Arcade saat hujan!
@@ -2519,9 +2470,15 @@ export function buildGardenWorld(
     sun.intensity += ((weather === 'rain' ? atm.sunInt * 0.62 : atm.sunInt) - sun.intensity) * blend;
     curSunOff.lerp(new THREE.Vector3(...atm.sunOff), blend);
     lanternBulbMat.emissiveIntensity += (atm.bulbGlow - lanternBulbMat.emissiveIntensity) * blend;
-    porchBulbMat.emissiveIntensity = lanternBulbMat.emissiveIntensity;
     picnicLampBulbMat.emissiveIntensity = 0.45 + lanternBulbMat.emissiveIntensity * 0.85;
-    windowGlowMat.opacity += (atm.windowGlow - windowGlowMat.opacity) * blend;
+    curWindowGlow += (atm.windowGlow - curWindowGlow) * blend;
+    for (const wm of cottageWindowMats) {
+      wm.emissiveIntensity = curWindowGlow * 1.15;
+    }
+    const lanternGlow = 0.32 + lanternBulbMat.emissiveIntensity * 0.72;
+    for (const lm of cottageLanternMats) {
+      lm.emissiveIntensity = lanternGlow;
+    }
 
     // Animasi halus engsel pintu depan rumah (0 = tertutup, 1 = terbuka ke dalam + cahaya ruang dalam)
     const doorDt = Math.max(dt, 0.016);
@@ -2824,8 +2781,8 @@ export function buildGardenWorld(
 
     smokePuffs.forEach((p, i) => {
       const phase = (t * 0.42 + i * 0.25) % 1;
-      p.position.set(3.65 + Math.sin(t + i) * 0.2, 9.2 + phase * 2.9, -17.65 - phase * 0.35);
-      p.scale.setScalar(0.58 + phase * 0.98);
+      p.position.set(-1.75 + Math.sin(t + i) * 0.18, 8.2 + phase * 2.8, -17.25 - phase * 0.32);
+      p.scale.setScalar(0.54 + phase * 0.92);
     });
 
     campFireSprite.scale.set(0.82 + Math.sin(t * 8) * 0.05, 0.9 + Math.cos(t * 11) * 0.07, 1);

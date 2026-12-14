@@ -687,10 +687,24 @@ export function buildInteriorWorld(
   // 6. KAMAR TIDUR HANGAT (Utara, z: -14.8 .. -5.2)
   // ------------------------------------------------------------------
 
-  // 6a. Jendela Kamar Tidur (bereaksi terhadap Siang / Senja / Malam!) + Gorden Pastel + Lampu Peri
+  // 6a. Jendela Kamar Tidur & 2 Jendela Samping Ruang Tamu (bereaksi terhadap Siang / Senja / Malam!)
   const windowSkyMat = track(
     new THREE.MeshBasicMaterial({ color: '#9cd6f4' }),
   );
+  // 2 Jendela 4-panel di dinding kiri & kanan Ruang Tamu (persis nuansa hangat interior video referensi!)
+  for (const [wx, wz, sign] of [
+    [-7.18, 1.45, 1],
+    [7.18, 1.15, -1],
+  ] as [number, number, number][]) {
+    const lrWin = new THREE.Group();
+    lrWin.position.set(wx, 2.25, wz);
+    scene.add(lrWin);
+    addBox(0.14, 1.88, 1.62, woodDark, 0, 0, 0, false, false, lrWin);
+    addBox(0.16, 1.56, 1.32, windowSkyMat, sign * 0.02, 0, 0, false, false, lrWin);
+    addBox(0.18, 1.6, 0.08, woodDark, sign * 0.04, 0, 0, false, false, lrWin);
+    addBox(0.18, 0.08, 1.36, woodDark, sign * 0.04, 0.05, 0, false, false, lrWin);
+    addBox(0.28, 0.12, 1.76, woodWarm, sign * 0.1, -0.96, 0, true, true, lrWin);
+  }
   const windowGroup = new THREE.Group();
   windowGroup.position.set(0.35, 2.35, -14.56);
   scene.add(windowGroup);
