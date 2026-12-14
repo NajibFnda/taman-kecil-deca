@@ -321,38 +321,24 @@ export function buildInteriorWorld(
   });
 
   // ------------------------------------------------------------------
-  // 3. Perapian Bata Hangat di Dinding Barat Ruang Tamu (menghadap Timur)
+  // 3. Perapian Bata Hangat hasil Blender di Dinding Barat Ruang Tamu (menghadap Timur)
   // ------------------------------------------------------------------
   const fpGroup = new THREE.Group();
   fpGroup.position.set(-6.55, 0, -2.4);
   fpGroup.rotation.y = Math.PI / 2;
   scene.add(fpGroup);
-  const brickMat = track(
-    new THREE.MeshStandardMaterial({ map: track(repeated(tex.brick, 2, 2.5)), roughness: 0.92 }),
+  const fpHit = addBox(2.5, 3.8, 1.3, invisibleHitMat, 0, 1.9, 0, false, false, fpGroup);
+  placeModel(
+    fpGroup,
+    '/models/blender/lr-fireplace.glb',
+    { x: 0, y: 0, z: 0, exactOrigin: true },
+    isDisposed,
   );
-  const fpBase = addBox(2.4, 2.15, 1.15, brickMat, 0, 1.08, 0, true, true, fpGroup);
-  addBox(1.75, 2.3, 0.95, brickMat, 0, 3.3, -0.1, true, true, fpGroup);
-  addBox(2.68, 0.18, 1.32, woodDark, 0, 2.2, 0.06, true, true, fpGroup);
-  addBox(1.25, 1.05, 0.48, stdMat('#1b1412', 0.95), 0, 0.54, 0.44, false, false, fpGroup);
-  addMesh(new THREE.CylinderGeometry(0.08, 0.08, 0.72, 8), woodDark, 0, 0.16, 0.54, false, false, fpGroup).rotation.z =
-    Math.PI / 2;
   const fireMat = track(new THREE.SpriteMaterial({ map: tex.fire, transparent: true, alphaTest: 0.1 }));
   const fireSprite = new THREE.Sprite(fireMat);
-  fireSprite.scale.set(0.88, 0.88, 1);
-  fireSprite.position.set(0, 0.58, 0.66);
+  fireSprite.scale.set(0.84, 0.84, 1);
+  fireSprite.position.set(0, 0.56, 0.34);
   fpGroup.add(fireSprite);
-  placeModel(
-    fpGroup,
-    '/models/furniture/plantSmall1.glb',
-    { x: 0.75, y: 2.28, z: 0.15, targetHeight: 0.65, recolor: { wood: '#b86446', plant: '#3f7d43' } },
-    isDisposed,
-  );
-  placeModel(
-    fpGroup,
-    '/models/furniture/radio.glb',
-    { x: -0.75, y: 2.28, z: 0.15, rotY: 0.25, targetHeight: 0.45, recolor: { wood: '#6e452b' } },
-    isDisposed,
-  );
 
   colliders.push(boxAt(-6.55, -2.4, 1.38, 2.55));
   interactables.push({
@@ -360,41 +346,28 @@ export function buildInteriorWorld(
     pos: new THREE.Vector3(-5.6, 0, -2.4),
     radius: 2.1,
     markerHeight: 2.5,
-    hit: [fpBase, fpGroup],
+    hit: [fpHit, fpGroup],
   });
 
   // ------------------------------------------------------------------
-  // 4. Sofa Teal, Kursi Baca, & Meja Kopi + Kue Ulang Tahun Mini
+  // 4. Sofa Teal, Peti Kayu, Kursi Baca, & Meja Kopi + Kue Ulang Tahun Mini (hasil Blender)
   // ------------------------------------------------------------------
   placeModel(
     scene,
-    '/models/furniture/loungeSofa.glb',
+    '/models/blender/lr-sofa.glb',
     {
       x: -5.95,
       y: 0,
       z: 1.55,
       rotY: Math.PI / 2,
-      targetWidth: 2.95,
-      recolor: { carpet: '#3f7f7a', wood: '#4d3221' },
+      exactOrigin: true,
     },
     isDisposed,
   );
   placeModel(
     scene,
-    '/models/furniture/pillow.glb',
-    { x: -6.14, y: 0.56, z: 0.72, rotY: Math.PI / 2 + 0.16, scale: 2.1, recolor: { carpet: '#de886f' } },
-    isDisposed,
-  );
-  placeModel(
-    scene,
-    '/models/furniture/pillow.glb',
-    { x: -6.14, y: 0.56, z: 1.52, rotY: Math.PI / 2 - 0.1, scale: 1.9, recolor: { carpet: '#f4efe5' } },
-    isDisposed,
-  );
-  placeModel(
-    scene,
     '/models/furniture/bear.glb',
-    { x: -6.08, y: 0.84, z: 2.86, rotY: Math.PI / 2 - 0.35, targetHeight: 0.56 },
+    { x: -6.02, y: 0.84, z: 2.88, rotY: Math.PI / 2 - 0.35, targetHeight: 0.56 },
     isDisposed,
   );
   const sofaHit = addBox(1.55, 1.25, 3.0, invisibleHitMat, -5.95, 0.62, 1.55, false, false);
@@ -415,47 +388,54 @@ export function buildInteriorWorld(
     dismountPos: { x: -4.45, z: 1.55 },
   };
 
-  // Lampu berdiri sudut selatan-barat ruang tamu
+  // Lampu berdiri & peti kayu ruang tamu di sudut selatan-barat
   placeModel(
     scene,
     '/models/furniture/lampRoundFloor.glb',
     {
-      x: -6.35,
+      x: -6.5,
       y: 0,
-      z: 4.1,
+      z: 4.25,
       targetHeight: 2.35,
       recolor: { metal: '#3b322c', lamp: '#fff5d1' },
       emissive: { lamp: { color: '#ffdb8a', intensity: 0.7 } },
     },
     isDisposed,
   );
-  colliders.push(boxAt(-6.35, 4.1, 0.65, 0.65));
+  colliders.push(boxAt(-6.5, 4.25, 0.65, 0.65));
 
-  // Kursi baca krem
   placeModel(
     scene,
-    '/models/furniture/loungeDesignChair.glb',
+    '/models/blender/lr-chest.glb',
+    { x: -5.1, y: 0, z: 4.2, rotY: 0, scale: 0.92, exactOrigin: true },
+    isDisposed,
+  );
+  colliders.push(boxAt(-5.1, 4.2, 1.25, 0.72));
+
+  // Kursi baca krem hasil Blender
+  placeModel(
+    scene,
+    '/models/blender/lr-armchair.glb',
     {
       x: 1.8,
       y: 0,
       z: 0.75,
       rotY: -0.45,
-      targetWidth: 1.75,
-      recolor: { carpetBlue: '#f4efe5', metal: '#4d3221' },
+      exactOrigin: true,
     },
     isDisposed,
   );
   colliders.push(boxAt(1.8, 0.75, 1.45, 1.35));
 
-  // Meja kopi + set teh porselen + kue ulang tahun mini
+  // Meja kopi kayu hasil Blender + set teh porselen + kue ulang tahun mini
   const tableGroup = new THREE.Group();
   tableGroup.position.set(-2.5, 0, 0.95);
   scene.add(tableGroup);
   const tableHit = addBox(1.85, 0.72, 1.15, invisibleHitMat, 0, 0.36, 0, false, false, tableGroup);
   const tableModel = placeModel(
     tableGroup,
-    '/models/furniture/tableCoffee.glb',
-    { x: 0, y: 0, z: 0, fitBox: [1.85, 0.66, 1.15], recolor: { wood: '#6b442b' } },
+    '/models/blender/lr-coffee-table.glb',
+    { x: 0, y: 0, z: 0, exactOrigin: true },
     isDisposed,
   );
   const porcelain = stdMat('#fcfbf7', 0.32);
@@ -583,29 +563,19 @@ export function buildInteriorWorld(
   });
 
   // ------------------------------------------------------------------
-  // 5. Rak Buku Tinggi & Meja Kerja + Laptop di Dinding Timur Ruang Tamu
+  // 5. Rak Buku Tinggi & Meja Kerja + Laptop hasil Blender di Dinding Timur Ruang Tamu
   // ------------------------------------------------------------------
   const shelfGroup = new THREE.Group();
   shelfGroup.position.set(6.65, 0, -2.45);
   shelfGroup.rotation.y = -Math.PI / 2;
   scene.add(shelfGroup);
   const shelfHit = addBox(2.6, 2.75, 0.85, invisibleHitMat, 0, 1.38, 0, false, false, shelfGroup);
-  for (const bx of [-0.62, 0.62]) {
-    placeModel(
-      shelfGroup,
-      '/models/furniture/bookcaseOpen.glb',
-      { x: bx, y: 0, z: 0, targetHeight: 2.7, recolor: { wood: '#543522' } },
-      isDisposed,
-    );
-    for (const [ry, rxOff] of [[0.2, -0.18], [0.2, 0.2], [0.95, -0.15], [0.95, 0.22], [1.7, -0.18], [1.7, 0.18]]) {
-      placeModel(
-        shelfGroup,
-        '/models/furniture/books.glb',
-        { x: bx + rxOff, y: ry, z: 0.05, scale: 2.8, rotY: ry * 0.2 },
-        isDisposed,
-      );
-    }
-  }
+  placeModel(
+    shelfGroup,
+    '/models/blender/lr-bookshelf.glb',
+    { x: 0, y: 0, z: 0, exactOrigin: true },
+    isDisposed,
+  );
   colliders.push(boxAt(6.65, -2.45, 0.95, 2.75));
   interactables.push({
     id: 'bookshelf',
@@ -618,50 +588,17 @@ export function buildInteriorWorld(
   const deskGroup = new THREE.Group();
   deskGroup.position.set(6.0, 0, 1.75);
   scene.add(deskGroup);
-  const deskHit = addBox(1.55, 1.4, 2.5, invisibleHitMat, 0, 0.7, 0, false, false, deskGroup);
+  const deskHit = addBox(1.55, 1.5, 2.5, invisibleHitMat, 0.15, 0.75, 0, false, false, deskGroup);
   const deskModel = placeModel(
     deskGroup,
-    '/models/furniture/desk.glb',
+    '/models/blender/lr-desk-laptop.glb',
     {
-      x: 0,
+      x: 0.22,
       y: 0,
       z: 0,
       rotY: -Math.PI / 2,
-      fitBox: [2.45, 0.96, 1.5],
-      recolor: { wood: '#6b442b', metal: '#2e2925' },
+      exactOrigin: true,
     },
-    isDisposed,
-  );
-  const laptopModel = placeModel(
-    deskGroup,
-    '/models/furniture/laptop.glb',
-    {
-      x: 0.02,
-      y: 0.96,
-      z: -0.05,
-      rotY: -Math.PI / 2,
-      targetWidth: 0.82,
-      recolor: { metal: '#dce1e8', metalDark: '#262b33' },
-    },
-    isDisposed,
-  );
-  placeModel(
-    deskGroup,
-    '/models/furniture/lampRoundTable.glb',
-    {
-      x: 0.22,
-      y: 0.96,
-      z: 0.82,
-      targetHeight: 0.74,
-      recolor: { metal: '#4d3221', lamp: '#fff5d1' },
-      emissive: { lamp: { color: '#ffdb8a', intensity: 0.8 } },
-    },
-    isDisposed,
-  );
-  placeModel(
-    deskGroup,
-    '/models/furniture/plantSmall2.glb',
-    { x: 0.18, y: 0.96, z: -0.82, targetHeight: 0.56, recolor: { wood: '#b86446', plant: '#3f7d43' } },
     isDisposed,
   );
 
@@ -680,7 +617,7 @@ export function buildInteriorWorld(
     pos: new THREE.Vector3(4.9, 0, 1.75),
     radius: 2.35,
     markerHeight: 2.3,
-    hit: [deskHit, deskModel, laptopModel],
+    hit: [deskHit, deskModel],
   });
 
   // ------------------------------------------------------------------

@@ -20,7 +20,18 @@ function loadTemplate(url: string): Promise<THREE.Group> {
             const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
             for (const m of mats) {
               if (m instanceof THREE.MeshStandardMaterial) {
-                if (m.name !== 'WindowGlass' && m.name !== 'LanternGlass' && m.name !== 'BrassHardware') {
+                const keepLook =
+                  m.name === 'WindowGlass' ||
+                  m.name === 'LanternGlass' ||
+                  m.name === 'BrassHardware' ||
+                  m.name === 'GoldBrass' ||
+                  m.name === 'ArcadeScreen' ||
+                  m.name === 'ArcadeMarquee' ||
+                  m.name === 'LaptopScreen' ||
+                  m.name === 'LaptopSilver' ||
+                  m.name === 'FountainWater' ||
+                  m.name === 'CameraLens';
+                if (!keepLook) {
                   // Pastikan tekstur warna sRGB terlihat hangat & tidak terlalu mengilap
                   m.roughness = Math.max(m.roughness, 0.72);
                   m.metalness = Math.min(m.metalness, 0.12);

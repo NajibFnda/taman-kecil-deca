@@ -256,6 +256,7 @@ export function buildGardenWorld(
   const colliders: Collider[] = [];
   const interactables: Interactable[] = [];
   const walkables: THREE.Object3D[] = [];
+  const lampLights: THREE.PointLight[] = [];
   const disposables: { dispose: () => void }[] = [];
   let disposed = false;
   const isDisposed = () => disposed;
@@ -398,20 +399,19 @@ export function buildGardenWorld(
     );
   }
 
-  // Jembatan kayu Kenney Nature Kit (terbuka utara-selatan, pegangan barat-timur)
+  // Jembatan kayu storybook hasil Blender (terbuka utara-selatan, pegangan barat-timur)
   const plankMat = track(new THREE.MeshStandardMaterial({ map: track(repeated(tex.planks, 2, 2.5)), roughness: 0.85 }));
   const bridgeFallback = addBox(3.7, 0.2, 3.4, plankMat, 0, 0.04, 9.5, true, true);
   walkables.push(bridgeFallback);
   placeModel(
     scene,
-    '/models/nature/bridge_woodRound.glb',
+    '/models/blender/wood-bridge.glb',
     {
       x: 0,
-      y: -0.14,
+      y: -0.06,
       z: 9.5,
-      rotY: Math.PI / 2,
-      fitBox: [3.6, 1.32, 3.95],
-      recolor: NATURE_RECOLOR,
+      rotY: 0,
+      fitBox: [3.65, 1.15, 3.95],
       hideOnLoad: [bridgeFallback],
     },
     isDisposed,
@@ -581,8 +581,6 @@ export function buildGardenWorld(
   house.position.set(0, 1.2, -16.7);
   scene.add(house);
 
-  const plasterMat = track(new THREE.MeshStandardMaterial({ map: track(repeated(tex.plaster, 4, 2.5)), roughness: 0.9 }));
-  const roofMat = track(new THREE.MeshStandardMaterial({ map: track(repeated(tex.roof, 5.5, 2.4)), roughness: 0.85 }));
   const trimWood = stdMat('#3c2a20', 0.82);
   const doorWood = stdMat('#75472a', 0.76);
   const vestibuleFloorMat = track(
@@ -743,8 +741,8 @@ export function buildGardenWorld(
 
   const fountainModel = placeModel(
     scene,
-    '/models/town/fountain-round-detail.glb',
-    { x: FX, y: FY, z: FZ, targetWidth: 2.8 },
+    '/models/blender/wishing-fountain.glb',
+    { x: FX, y: FY, z: FZ, targetWidth: 2.95 },
     isDisposed,
   );
   const fountainHit = addBox(2.5, 1.6, 2.5, invisibleWalkMat, FX, FY + 0.8, FZ, false, false);
@@ -1219,46 +1217,13 @@ export function buildGardenWorld(
   const swingPad = addBox(3.05, 0.06, 1.95, plazaPathMat, 0, 0.03, 0.05, false, true, swingGroup);
   walkables.push(swingPad);
 
-  const swingWoodDark = stdMat('#543522', 0.78);
-  const swingWoodWarm = stdMat('#8a5a38', 0.75);
-  const swingRopeMat = stdMat('#d8be8f', 0.88);
-  const swingCushionMat = stdMat('#ffd2e8', 0.85);
-  const swingPillowPink = stdMat('#ff85cf', 0.8, '#ff8cd4', 0.14);
-  const swingPillowCream = stdMat('#fff6fa', 0.85);
-  const swingFairyMat = track(
-    new THREE.MeshStandardMaterial({
-      color: '#fff6d6',
-      emissive: new THREE.Color('#ffd074'),
-      emissiveIntensity: 0.75,
-      roughness: 0.25,
-    }),
+  // Rangka pergola A-Frame ayunan kayu berbunga + lampu peri hasil Blender
+  placeModel(
+    swingGroup,
+    '/models/blender/garden-swing.glb',
+    { x: 0, y: 0, z: 0, exactOrigin: true, onLoad: registerBlenderGlowMats },
+    isDisposed,
   );
-
-  // Rangka A-Frame kayu kokoh kiri & kanan + palang melintang atas
-  for (const sx of [-1.28, 1.28]) {
-    const frontLeg = addBox(0.15, 2.86, 0.15, swingWoodDark, sx, 1.38, 0.42, true, true, swingGroup);
-    frontLeg.rotation.x = -0.28;
-    const backLeg = addBox(0.15, 2.86, 0.15, swingWoodDark, sx, 1.38, -0.42, true, true, swingGroup);
-    backLeg.rotation.x = 0.28;
-    addBox(0.12, 0.12, 1.22, swingWoodDark, sx, 0.82, 0, true, true, swingGroup);
-    addBox(0.28, 0.16, 0.28, gardenStoneMat, sx, 0.08, 0.78, false, true, swingGroup);
-    addBox(0.28, 0.16, 0.28, gardenStoneMat, sx, 0.08, -0.78, false, true, swingGroup);
-  }
-  // Palang atas + bilah pergola dekoratif + rangkaian bunga pink & lampu peri mungil
-  addBox(3.08, 0.18, 0.2, swingWoodDark, 0, 2.72, 0, true, true, swingGroup);
-  for (let slat = -2; slat <= 2; slat++) {
-    addBox(0.12, 0.08, 0.92, swingWoodWarm, slat * 0.56, 2.84, 0, true, false, swingGroup);
-  }
-  for (let k = -4; k <= 4; k++) {
-    const gx = k * 0.32;
-    addMesh(new THREE.SphereGeometry(0.14, 7, 7), gardenHedgeMat, gx, 2.88, (k % 2) * 0.14 - 0.07, false, false, swingGroup);
-    const fl = new THREE.Mesh(pinkBloomGeo, pinkRoseMats[Math.abs(k) % pinkRoseMats.length]);
-    fl.position.set(gx, 2.94, 0.16);
-    swingGroup.add(fl);
-    if (k % 2 === 0) {
-      addMesh(new THREE.SphereGeometry(0.065, 7, 7), swingFairyMat, gx, 2.6, 0.14, false, false, swingGroup);
-    }
-  }
   // Rumpun bunga pink kecil di kiri-kanan kaki ayunan
   for (const fx of [-1.62, 1.62]) {
     const spec = pinkFlowerSpecs[fx < 0 ? 0 : 2];
@@ -1270,28 +1235,21 @@ export function buildGardenWorld(
     );
   }
 
-  // Poros ayunan (swingPivot) berayun halus maju-mundur!
+  // Poros ayunan (swingPivot) berayun halus maju-mundur memakai model dudukan Blender terpisah!
   const swingPivot = new THREE.Group();
-  swingPivot.position.set(0, 2.66, 0);
+  swingPivot.position.set(0, 2.62, 0);
   swingGroup.add(swingPivot);
 
-  // Dua tali gantung kiri & kanan
-  for (const rx of [-0.78, 0.78]) {
-    addMesh(new THREE.CylinderGeometry(0.028, 0.028, 1.92, 6), swingRopeMat, rx, -0.96, 0.04, true, false, swingPivot);
-    addMesh(new THREE.CylinderGeometry(0.026, 0.026, 1.92, 6), swingRopeMat, rx, -0.96, -0.24, false, false, swingPivot);
-  }
-  // Dudukan bangku kayu lebar (muat Deca, Nanda & Naca!) + sandaran + bantal pink-krem
-  addBox(1.82, 0.1, 0.66, swingWoodWarm, 0, -1.9, -0.04, true, true, swingPivot);
-  addBox(1.82, 0.56, 0.08, swingWoodWarm, 0, -1.58, -0.35, true, true, swingPivot);
-  addBox(0.08, 0.28, 0.62, swingWoodDark, -0.88, -1.72, -0.04, true, false, swingPivot);
-  addBox(0.08, 0.28, 0.62, swingWoodDark, 0.88, -1.72, -0.04, true, false, swingPivot);
-  addBox(1.66, 0.09, 0.56, swingCushionMat, 0, -1.82, -0.02, false, true, swingPivot);
-  addBox(0.32, 0.28, 0.14, swingPillowPink, -0.58, -1.66, -0.22, false, false, swingPivot);
-  addBox(0.3, 0.26, 0.14, swingPillowCream, 0.58, -1.66, -0.22, false, false, swingPivot);
+  placeModel(
+    swingPivot,
+    '/models/blender/garden-swing-seat.glb',
+    { x: 0, y: 0, z: 0, exactOrigin: true },
+    isDisposed,
+  );
 
   // Titik jangkar dudukan ayunan untuk posisi karakter saat menaiki ayunan
   const swingSeatAnchor = new THREE.Object3D();
-  swingSeatAnchor.position.set(0, -1.8, 0.06);
+  swingSeatAnchor.position.set(0, -1.85, 0.04);
   swingPivot.add(swingSeatAnchor);
 
   let swingPhase = 0;
@@ -1356,34 +1314,34 @@ export function buildGardenWorld(
     }
   };
 
-  // Kincir Angin Berputar & Kebun Barat Pondok (Teras Atas)
+  // Kincir Angin Storybook Berputar hasil Blender (Teras Atas Barat)
   const windmillTower = new THREE.Group();
   windmillTower.position.set(-14.2, 1.2, -15.6);
   windmillTower.rotation.y = 0.35;
   scene.add(windmillTower);
-  addMesh(new THREE.CylinderGeometry(1.55, 2.0, 2.1, 8), stoneWallMat, 0, 1.05, 0, true, true, windmillTower);
-  addMesh(new THREE.CylinderGeometry(1.2, 1.55, 3.2, 8), plasterMat, 0, 3.7, 0, true, true, windmillTower);
-  addMesh(new THREE.ConeGeometry(1.65, 1.7, 8), roofMat, 0, 6.1, 0, true, true, windmillTower);
+  const windmillHit = addBox(3.6, 6.8, 3.6, invisibleWalkMat, 0, 3.4, 0, false, false, windmillTower);
+  placeModel(
+    windmillTower,
+    '/models/blender/storybook-windmill.glb',
+    { x: 0, y: 0, z: 0, exactOrigin: true, onLoad: registerBlenderGlowMats },
+    isDisposed,
+  );
   const windmillRotor = new THREE.Group();
   windmillRotor.position.set(0, 4.7, 1.45);
   windmillTower.add(windmillRotor);
-  // 4 baling-baling kayu & kain layar berputar perlahan
-  addMesh(new THREE.CylinderGeometry(0.18, 0.18, 0.5, 8), trimWood, 0, 0, 0, true, false, windmillRotor).rotation.x = Math.PI / 2;
-  const sailMat = stdMat('#f6efe2', 0.85);
-  for (let i = 0; i < 4; i++) {
-    const arm = new THREE.Group();
-    arm.rotation.z = (i * Math.PI) / 2;
-    addBox(0.12, 2.45, 0.1, trimWood, 0, 1.2, 0.1, true, false, arm);
-    addBox(0.62, 1.75, 0.04, sailMat, 0.34, 1.45, 0.12, true, false, arm);
-    windmillRotor.add(arm);
-  }
+  placeModel(
+    windmillRotor,
+    '/models/blender/storybook-windmill-rotor.glb',
+    { x: 0, y: 0, z: 0, exactOrigin: true },
+    isDisposed,
+  );
   colliders.push(boxAt(-14.2, -15.6, 3.6, 3.6));
   interactables.push({
     id: 'windmill',
     pos: new THREE.Vector3(-14.2, 1.2, -15.6),
     radius: 3.5,
     markerHeight: 4.0,
-    hit: [windmillTower],
+    hit: [windmillHit, windmillTower],
   });
 
   placeModel(scene, '/models/town/cart.glb', { x: -10.5, y: 1.2, z: -14.2, rotY: 0.55, targetHeight: 1.4 }, isDisposed);
@@ -1618,27 +1576,18 @@ export function buildGardenWorld(
   const RAIN_SKY_TINT = new THREE.Color('#6f859c');
 
   // ------------------------------------------------------------------
-  // 5. Kotak Surat Awal + Taman Selatan (Api Unggun Piknik & Sudut Bunga)
+  // 5. Kotak Surat Awal + Taman Selatan (Area Camping Api Unggun & Tenda)
   // ------------------------------------------------------------------
   const mailboxGroup = new THREE.Group();
   mailboxGroup.position.set(2.55, 0, 18.6);
   scene.add(mailboxGroup);
-  addBox(0.86, 0.62, 0.86, plankMat, 0, 0.31, 0, true, true, mailboxGroup);
-  addMesh(new THREE.CylinderGeometry(0.08, 0.09, 0.96, 8), trimWood, 0, 0.95, 0, true, true, mailboxGroup);
-  const mailBoxBody = addBox(0.66, 0.44, 0.82, stdMat('#b5452f', 0.75), 0, 1.48, 0, true, true, mailboxGroup);
-  const mailRoof = addMesh(
-    new THREE.CylinderGeometry(0.34, 0.34, 0.84, 12, 1, false, 0, Math.PI),
-    stdMat('#8f3322', 0.75),
-    0,
-    1.66,
-    0,
-    true,
-    true,
+  const mailboxHit = addBox(0.95, 2.0, 0.95, invisibleWalkMat, 0, 1.0, 0, false, false, mailboxGroup);
+  placeModel(
     mailboxGroup,
+    '/models/blender/storybook-mailbox.glb',
+    { x: 0, y: 0, z: 0, exactOrigin: true },
+    isDisposed,
   );
-  mailRoof.rotation.z = Math.PI / 2;
-  mailRoof.rotation.y = Math.PI / 2;
-  addBox(0.07, 0.34, 0.16, stdMat('#e8b04a', 0.5), 0.37, 1.62, -0.1, false, false, mailboxGroup);
 
   colliders.push(boxAt(2.55, 18.6, 1.0, 1.0));
   interactables.push({
@@ -1646,10 +1595,10 @@ export function buildGardenWorld(
     pos: new THREE.Vector3(2.55, 0, 18.6),
     radius: 2.3,
     markerHeight: 2.5,
-    hit: [mailBoxBody, mailboxGroup],
+    hit: [mailboxHit, mailboxGroup],
   });
 
-  // Area Api Unggun Piknik (Selatan-Timur)
+  // Area Camping Hangat: Api Unggun + Bangku Kayu + Tenda Kanvas Storybook (Selatan-Timur)
   const campfireModel = placeModel(
     scene,
     '/models/nature/campfire_stones.glb',
@@ -1672,10 +1621,31 @@ export function buildGardenWorld(
     markerHeight: 1.75,
     hit: [campFireSprite, campfireModel],
   });
-  placeModel(scene, '/models/town/stall-bench.glb', { x: 13.0, y: 0, z: 13.8, rotY: Math.PI / 2, targetHeight: 0.68 }, isDisposed);
-  colliders.push(boxAt(13.0, 13.8, 1.8, 0.7));
-  placeModel(scene, '/models/town/stall-bench.glb', { x: 15.6, y: 0, z: 16.2, rotY: 0, targetHeight: 0.68 }, isDisposed);
-  colliders.push(boxAt(15.6, 16.2, 0.7, 1.8));
+  placeModel(scene, '/models/town/stall-bench.glb', { x: 12.1, y: 0, z: 13.8, rotY: Math.PI / 2, targetHeight: 0.68 }, isDisposed);
+  colliders.push(boxAt(12.1, 13.8, 1.8, 0.7));
+  placeModel(scene, '/models/town/stall-bench.glb', { x: 10.5, y: 0, z: 16.3, rotY: 0, targetHeight: 0.68 }, isDisposed);
+  colliders.push(boxAt(10.5, 16.3, 0.7, 1.8));
+
+  // Tenda Camping Storybook di samping timur api unggun (pintu terbuka menghadap api unggun & kamera!)
+  const tentModel = placeModel(
+    scene,
+    '/models/blender/camping-tent.glb',
+    { x: 16.2, y: 0, z: 14.5, rotY: -0.42, exactOrigin: true, onLoad: registerBlenderGlowMats },
+    isDisposed,
+  );
+  const tentLight = new THREE.PointLight('#ffcf78', 0.55, 11, 2);
+  tentLight.position.set(15.75, 1.4, 15.15);
+  scene.add(tentLight);
+  lampLights.push(tentLight);
+  const tentHit = addBox(3.1, 2.3, 2.9, invisibleWalkMat, 16.2, 1.15, 14.5, false, false);
+  colliders.push(boxAt(16.2, 14.5, 2.8, 2.6));
+  interactables.push({
+    id: 'tent',
+    pos: new THREE.Vector3(15.2, 0, 16.1),
+    radius: 2.85,
+    markerHeight: 2.5,
+    hit: [tentHit, tentModel],
+  });
 
   // Sudut Gerobak Bunga & Bangku Santai (Selatan-Barat) + Papan Penunjuk Arah
   placeModel(scene, '/models/town/cart.glb', { x: -13.6, y: 0, z: 15.0, rotY: -0.45, targetHeight: 1.4 }, isDisposed);
@@ -1770,33 +1740,23 @@ export function buildGardenWorld(
   });
 
   // ------------------------------------------------------------------
-  // 6. Pasar Gerai Buah Bu Sari (Alun-Alun Tengah Timur)
+  // 6. Pasar Gerai Buah Bu Sari (Alun-Alun Tengah Timur, hasil Blender)
   // ------------------------------------------------------------------
   const stallGroup = new THREE.Group();
   stallGroup.position.set(11.8, 0, 2.4);
   scene.add(stallGroup);
-  placeModel(stallGroup, '/models/town/stall-red.glb', { x: 0, y: 0, z: 0, fitBox: [3.45, 3.05, 2.0] }, isDisposed);
-  placeModel(stallGroup, '/models/town/stall-stool.glb', { x: 2.35, y: 0, z: 0.45, scale: 2.05 }, isDisposed);
-  const fruitHex = ['#d6453a', '#f29538', '#7cc956', '#f4d35e'];
-  for (let i = 0; i < 4; i++) {
-    for (let j = 0; j < 3; j++) {
-      addMesh(
-        new THREE.SphereGeometry(0.12, 10, 10),
-        stdMat(fruitHex[i], 0.55),
-        -0.95 + i * 0.64 + (j - 1) * 0.14,
-        1.08,
-        0.5 + (j % 2) * 0.14,
-        false,
-        false,
-        stallGroup,
-      );
-    }
-  }
-  colliders.push(boxAt(11.8, 2.4, 3.5, 1.6));
+  placeModel(stallGroup, '/models/blender/fruit-stall.glb', { x: 0, y: 0, z: 0, exactOrigin: true }, isDisposed);
+  placeModel(stallGroup, '/models/town/stall-stool.glb', { x: 2.45, y: 0, z: 0.55, scale: 2.05 }, isDisposed);
+  colliders.push(boxAt(11.8, 2.4, 3.6, 1.7));
 
-  // Gerai hijau dekoratif di sebelah pasar agar suasana pasar taman makin hidup
-  placeModel(scene, '/models/town/stall-green.glb', { x: 16.8, y: 0, z: 3.1, rotY: -0.22, fitBox: [3.2, 2.95, 1.9] }, isDisposed);
-  colliders.push(boxAt(16.8, 3.1, 3.2, 1.9));
+  // Gerai buah kedua di sebelah pasar agar suasana pasar taman makin hidup
+  placeModel(
+    scene,
+    '/models/blender/fruit-stall.glb',
+    { x: 16.8, y: 0, z: 3.1, rotY: -0.24, scale: 0.94, exactOrigin: true },
+    isDisposed,
+  );
+  colliders.push(boxAt(16.8, 3.1, 3.3, 1.8));
   placeModel(scene, '/models/town/stall-bench.glb', { x: 15.6, y: 0, z: 6.4, rotY: Math.PI / 2, targetHeight: 0.68 }, isDisposed);
   colliders.push(boxAt(15.6, 6.4, 1.8, 0.7));
 
@@ -1855,39 +1815,17 @@ export function buildGardenWorld(
   );
   walkables.push(addBox(10.6, 0.12, 3.8, deckPlankMat, -10.3, 0.06, 2.35, false, true));
 
-  // Kiri Dek: Pergola Kanopi Hijau-Putih + Kabinet Arcade Retro
+  // Kiri Dek: Pergola Kanopi Hijau-Putih + Kabinet Arcade Retro hasil Blender
   const arcadeGroup = new THREE.Group();
   arcadeGroup.position.set(-12.9, 0, 2.0);
   scene.add(arcadeGroup);
-  const arcadeAwningMat = track(
-    new THREE.MeshStandardMaterial({ map: track(repeated(tex.arcadeAwning, 2, 1)), roughness: 0.8 }),
+  const arcadeHit = addBox(2.4, 2.8, 2.0, invisibleWalkMat, 0, 1.4, 0.1, false, false, arcadeGroup);
+  placeModel(
+    arcadeGroup,
+    '/models/blender/arcade-booth.glb',
+    { x: 0, y: 0, z: 0, exactOrigin: true, onLoad: registerBlenderGlowMats },
+    isDisposed,
   );
-  const arcadeBody = stdMat('#3c2620', 0.65);
-  const arcadeTrim = stdMat('#e8b04a', 0.4);
-  const arcadeScreenMat = track(
-    new THREE.MeshStandardMaterial({
-      map: tex.arcadeScreen,
-      emissive: new THREE.Color('#233447'),
-      emissiveIntensity: 0.6,
-      roughness: 0.25,
-    }),
-  );
-
-  for (const [px, pz] of [[-1.5, -0.85], [1.5, -0.85], [-1.5, 1.35], [1.5, 1.35]]) {
-    addBox(0.14, 2.85, 0.14, trimWood, px, 1.52, pz, true, true, arcadeGroup);
-  }
-  const arcadeCanopy = addBox(3.55, 0.14, 2.85, arcadeAwningMat, 0, 3.06, 0.25, true, true, arcadeGroup);
-  arcadeCanopy.rotation.x = 0.2;
-  addBox(3.55, 0.22, 0.08, arcadeAwningMat, 0, 2.68, 1.62, false, false, arcadeGroup);
-  const arcadeCabinet = addBox(1.32, 2.1, 1.0, arcadeBody, 0, 1.18, 0.05, true, true, arcadeGroup);
-  addBox(1.36, 0.3, 1.08, stdMat('#271915', 0.6), 0, 2.34, 0.12, true, true, arcadeGroup);
-  addBox(1.18, 0.2, 0.08, stdMat('#3f294d', 0.4, '#8b68a8', 0.45), 0, 2.34, 0.66, false, false, arcadeGroup);
-  addBox(1.04, 0.9, 0.08, arcadeScreenMat, 0, 1.65, 0.56, false, false, arcadeGroup);
-  addBox(1.3, 0.16, 0.48, stdMat('#4d3228', 0.7), 0, 1.08, 0.66, true, true, arcadeGroup);
-  addMesh(new THREE.CylinderGeometry(0.03, 0.03, 0.2, 8), stdMat('#c8c8c8', 0.3), -0.32, 1.22, 0.72, false, false, arcadeGroup);
-  addMesh(new THREE.SphereGeometry(0.06, 8, 8), stdMat('#d6453a', 0.35), -0.32, 1.32, 0.72, false, false, arcadeGroup);
-  addMesh(new THREE.CylinderGeometry(0.06, 0.06, 0.06, 8), arcadeTrim, 0.16, 1.17, 0.72, false, false, arcadeGroup);
-  addMesh(new THREE.CylinderGeometry(0.06, 0.06, 0.06, 8), stdMat('#4fa3d1', 0.35), 0.34, 1.17, 0.72, false, false, arcadeGroup);
 
   colliders.push(boxAt(-12.9, 2.0, 1.65, 1.45));
   interactables.push({
@@ -1895,48 +1833,21 @@ export function buildGardenWorld(
     pos: new THREE.Vector3(-12.9, 0, 3.1),
     radius: 2.6,
     markerHeight: 3.2,
-    hit: [arcadeCabinet, arcadeGroup],
+    hit: [arcadeHit, arcadeGroup],
   });
 
-  // Kanan Dek: Studio Photobooth (backdrop putih + softbox + DSLR + papan MAIN & FOTO)
+  // Kanan Dek: Studio Photobooth hasil Blender + papan MAIN & FOTO
   const photoGroup = new THREE.Group();
   photoGroup.position.set(-7.6, 0, 2.0);
   scene.add(photoGroup);
   const darkMetal = stdMat('#1f2124', 0.55);
-
-  addMesh(new THREE.CylinderGeometry(0.05, 0.05, 2.75, 8), darkMetal, -1.75, 1.44, -0.75, true, true, photoGroup);
-  addMesh(new THREE.CylinderGeometry(0.05, 0.05, 2.75, 8), darkMetal, 1.75, 1.44, -0.75, true, true, photoGroup);
-  addMesh(new THREE.CylinderGeometry(0.05, 0.05, 3.65, 8), darkMetal, 0, 2.8, -0.75, true, true, photoGroup).rotation.z = Math.PI / 2;
-  const backdropMesh = addBox(3.35, 2.6, 0.08, stdMat('#f6f8fa', 0.72), 0, 1.42, -0.72, true, true, photoGroup);
-
-  // Softbox studio
-  addMesh(new THREE.CylinderGeometry(0.03, 0.03, 1.75, 8), darkMetal, -1.85, 0.96, 0.55, true, false, photoGroup);
-  const lampHead = addBox(0.38, 0.32, 0.24, darkMetal, -1.85, 1.88, 0.55, true, false, photoGroup);
-  lampHead.rotation.y = 0.55;
-  addBox(0.32, 0.26, 0.04, stdMat('#fffbf0', 0.4, '#fff2cc', 0.8), -1.74, 1.88, 0.49, false, false, photoGroup).rotation.y = 0.55;
-
-  // DSLR tripod
-  addMesh(new THREE.CylinderGeometry(0.03, 0.03, 1.15, 8), darkMetal, 1.45, 0.65, 1.2, true, false, photoGroup);
-  for (let leg = 0; leg < 3; leg++) {
-    const a = (leg * Math.PI * 2) / 3;
-    const lMesh = addMesh(
-      new THREE.CylinderGeometry(0.02, 0.02, 0.75, 6),
-      darkMetal,
-      1.45 + Math.cos(a) * 0.22,
-      0.34,
-      1.2 + Math.sin(a) * 0.22,
-      false,
-      false,
-      photoGroup,
-    );
-    lMesh.rotation.z = Math.cos(a) * 0.45;
-    lMesh.rotation.x = -Math.sin(a) * 0.45;
-  }
-  const cameraBody = addBox(0.46, 0.3, 0.34, darkMetal, 1.45, 1.28, 1.2, true, true, photoGroup);
-  cameraBody.rotation.y = -0.35;
-  const lensMesh = addMesh(new THREE.CylinderGeometry(0.11, 0.11, 0.22, 12), stdMat('#3c444d', 0.3), 1.37, 1.28, 1.0, false, false, photoGroup);
-  lensMesh.rotation.x = Math.PI / 2;
-  lensMesh.rotation.z = 0.35;
+  const photoHit = addBox(3.6, 2.7, 2.0, invisibleWalkMat, 0, 1.35, 0, false, false, photoGroup);
+  placeModel(
+    photoGroup,
+    '/models/blender/photobooth-studio.glb',
+    { x: 0, y: 0, z: 0, exactOrigin: true, onLoad: registerBlenderGlowMats },
+    isDisposed,
+  );
 
   // Papan "MAIN & FOTO" di tepi depan dek
   const signMat = track(new THREE.MeshStandardMaterial({ map: tex.signPlaque, roughness: 0.7 }));
@@ -1951,24 +1862,24 @@ export function buildGardenWorld(
     pos: new THREE.Vector3(-7.6, 0, 3.15),
     radius: 2.7,
     markerHeight: 3.0,
-    hit: [backdropMesh, cameraBody, signBoard, photoGroup],
+    hit: [photoHit, signBoard, photoGroup],
   });
 
   // ------------------------------------------------------------------
-  // 8. Pohon Dalam Taman + Hutan Perimeter Melingkar (bebas batas kosong!)
+  // 8. Pohon Storybook Blender Dalam Taman + Hutan Perimeter Melingkar
   // ------------------------------------------------------------------
   const treeModels = [
-    '/models/nature/tree_oak.glb',
-    '/models/nature/tree_detailed.glb',
-    '/models/nature/tree_default.glb',
-    '/models/nature/tree_pineRoundA.glb',
-    '/models/nature/tree_small.glb',
+    '/models/blender/tree-oak.glb',
+    '/models/blender/tree-pine.glb',
+    '/models/blender/tree-oak.glb',
+    '/models/blender/tree-sakura.glb',
+    '/models/blender/tree-pine.glb',
   ];
 
   // Pohon-pohon rindang di dalam area taman
   const innerTrees: [number, number, number, number][] = [
     [-18.2, 20.0, 0, 4.7], [-17.5, 13.2, 0, 4.3], [-8.5, 19.6, 0, 4.1],
-    [18.2, 19.8, 0, 4.6], [18.0, 12.6, 0, 4.2], [7.8, 20.2, 0, 3.9],
+    [18.2, 19.8, 0, 4.6], [18.9, 12.1, 0, 4.2], [7.8, 20.2, 0, 3.9],
     [-18.4, 6.2, 0, 4.5], [-18.2, -1.2, 0, 4.6], [18.5, -1.0, 0, 4.4],
     [-18.2, -6.5, 1.2, 4.9], [-17.8, -19.0, 1.2, 5.1], [-9.8, -19.2, 1.2, 4.6],
     [18.2, -6.5, 1.2, 4.8], [17.8, -18.8, 1.2, 5.0], [9.8, -19.2, 1.2, 4.7],
@@ -1978,7 +1889,7 @@ export function buildGardenWorld(
     placeModel(
       scene,
       treeModels[idx % treeModels.length],
-      { x: tx, y: ty, z: tz, rotY: idx * 1.15, targetHeight: th, recolor: NATURE_RECOLOR },
+      { x: tx, y: ty, z: tz, rotY: idx * 1.15, targetHeight: th },
       isDisposed,
     );
     colliders.push(boxAt(tx, tz, 0.9, 0.9));
@@ -2005,7 +1916,7 @@ export function buildGardenWorld(
     placeModel(
       scene,
       treeModels[(idx + 2) % treeModels.length],
-      { x: tx, y: ty, z: tz, rotY: idx * 1.37, targetHeight: th, recolor: NATURE_RECOLOR, castShadow: false },
+      { x: tx, y: ty, z: tz, rotY: idx * 1.37, targetHeight: th, castShadow: false },
       isDisposed,
     );
   });
@@ -2062,7 +1973,6 @@ export function buildGardenWorld(
   }
 
   // Lampu jalan besi hitam klasik bergaya lentera hasil Blender + cahaya hangat malam hari
-  const lampLights: THREE.PointLight[] = [];
   const lanternBulbMat = track(
     new THREE.MeshStandardMaterial({
       color: '#fff4cc',
@@ -2569,7 +2479,6 @@ export function buildGardenWorld(
     swingAmp += (targetSwingAmp - swingAmp) * (1 - Math.exp(-swingDt * 2.6));
     swingPhase += swingDt * (riding ? 2.45 : 1.35);
     swingPivot.rotation.x = Math.sin(swingPhase) * swingAmp;
-    swingFairyMat.emissiveIntensity = tod === 'day' ? 0.45 : 1.35 + Math.sin(t * 3.5) * 0.25;
 
     // Lentera pajangan pos lentera mengangguk lembut & Lentera Langit 3D terbang ke langit malam!
     displayLanterns.forEach((lm, idx) => {

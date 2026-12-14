@@ -481,6 +481,21 @@ export const giftConfig = {
     partnerToast: `${SENDER}: "Duduk sebelahan di sofa gini sambil dengerin api perapian rasanya hangat banget ya, sayaangg." (Tekan gerak atau E untuk bangun)`,
     trioToast: `Naca: "Asyiiik duduk bareng di sofa bertiga! Naca di tengah ya Mama sama Papa!" (Tekan gerak atau E untuk bangun)`,
   },
+  campingTent: {
+    soloLines: [
+      'Tenda camping kanvas di samping api unggun ini sudah lengkap dengan matras empuk, bantal, dan lentera hangat.',
+      'Suara gemeretak api unggun dari depan tenda bikin sudut selatan taman ini terasa kayak kemah kecil pribadi.',
+      'Di dalam tenda ada dua bantal empuk dan bendera warna-warni, pas banget buat istirahat malam sambil lihat bintang.',
+    ],
+    partnerLines: [
+      `Aku pasang tenda camping ini tepat menghadap api unggun biar kita bisa kemah santai kapan aja, ${RECIPIENT}.`,
+      'Nanti malam kita bakar marshmallow, dengerin musik, terus cerita panjang sampai ketiduran di sini ya, sayaangg.',
+    ],
+    trioLines: [
+      `Waaah ada tenda camping beneran di sebelah api unggun! Ada lenteranya juga di dalam, Mama ${RECIPIENT}!`,
+      `Naca mau kemah bareng Mama sama Papa ${SENDER} malam ini! Boleh bawa Mochi masuk tenda ngga?`,
+    ],
+  },
   weather: {
     clear: 'Cuaca taman: Cerah Tenang',
     sakura: 'Cuaca taman: Angin Kelopak Sakura Pink!',

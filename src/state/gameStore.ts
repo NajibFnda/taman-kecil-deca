@@ -62,6 +62,7 @@ export type InteractId =
   | 'picnic'
   | 'lanterns'
   | 'campfire'
+  | 'tent'
   | 'windmill'
   | 'signpost'
   | 'exit'
@@ -261,6 +262,7 @@ let chickenLineIdx = 0;
 let catLineIdx = 0;
 let asepLineIdx = 0;
 let ucupLineIdx = 0;
+let tentLineIdx = 0;
 let emoteSeq = 0;
 
 export const useGame = create<GameState>()(
@@ -668,6 +670,8 @@ export const useGame = create<GameState>()(
             return 'Lepas Lentera Langit';
           case 'campfire':
             return 'Hangatkan Diri';
+          case 'tent':
+            return 'Lihat Tenda Camping';
           case 'windmill':
             return 'Lihat Kincir Angin';
           case 'signpost':
@@ -899,6 +903,34 @@ export const useGame = create<GameState>()(
               s.showToast(s.timeOfDay === 'day' ? cfg.flavor.campfireDay : cfg.flavor.campfireNight);
             }
             return;
+          case 'tent': {
+            sfx.click();
+            if (s.childFollowing) {
+              s.setDialogue({
+                speaker: cfg.child.name,
+                portrait: 'child',
+                lines: cfg.campingTent.trioLines,
+              });
+            } else if (s.partnerFollowing) {
+              s.setDialogue({
+                speaker: cfg.senderName,
+                portrait: 'partner',
+                lines: cfg.campingTent.partnerLines,
+              });
+            } else {
+              const list = cfg.campingTent.soloLines;
+              const line = list[tentLineIdx % list.length];
+              tentLineIdx += 1;
+              s.showToast(line);
+            }
+            trackActivity({
+              type: 'tent',
+              label: 'Melihat tenda camping di area api unggun',
+              detail: s.childFollowing ? 'Bersama Nanda & Naca' : s.partnerFollowing ? 'Bersama Nanda' : undefined,
+              step: s.step,
+            });
+            return;
+          }
           case 'windmill':
             sfx.click();
             s.showToast(cfg.flavor.windmill);
