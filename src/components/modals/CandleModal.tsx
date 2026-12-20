@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { music } from '../../audio/music';
 import { sfx } from '../../audio/sfx';
 import { giftConfig } from '../../config/giftConfig';
+import { drawPoseImage, getCachedPoseImage, loadPoseImage, type PoseAssetSpec } from '../../game/spriteAssets';
 import { useGame } from '../../state/gameStore';
 import { Modal } from '../ui/Modal';
 
@@ -29,11 +30,43 @@ export function CandleModal() {
   const blowCandles = useGame((s) => s.blowCandles);
   const openModal = useGame((s) => s.openModal);
   const soundOn = useGame((s) => s.soundOn);
+  const playerOutfit = useGame((s) => s.playerOutfit);
+  const wearCrown = useGame((s) => s.wearCrown);
 
   const [blown, setBlown] = useState(false);
   const confettiRef = useRef<HTMLCanvasElement>(null);
+  const avatarCanvasRef = useRef<HTMLCanvasElement>(null);
 
   const avatarSrc = blown ? '/sprites/poses/default-laugh.png' : '/sprites/poses/default-wish.png';
+
+  useEffect(() => {
+    let active = true;
+    const c = avatarCanvasRef.current;
+    if (!c) return;
+    const ctx = c.getContext('2d');
+    if (!ctx) return;
+    const spec: PoseAssetSpec = {
+      url: avatarSrc,
+      recolor: playerOutfit === 'default' ? undefined : playerOutfit,
+      crown: wearCrown,
+    };
+    const paint = (img: HTMLImageElement) => {
+      if (!active) return;
+      ctx.clearRect(0, 0, c.width, c.height);
+      drawPoseImage(ctx, img, spec, 0, 14, c.width, c.height - 14);
+    };
+    const cached = getCachedPoseImage(avatarSrc);
+    if (cached) {
+      paint(cached);
+    } else {
+      void loadPoseImage(avatarSrc).then((img) => {
+        if (img) paint(img);
+      });
+    }
+    return () => {
+      active = false;
+    };
+  }, [avatarSrc, playerOutfit, wearCrown]);
 
   const reducedMotion =
     typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -157,15 +190,16 @@ export function CandleModal() {
 
           {/* Avatar chibi Deca berhijab & kue ulang tahun */}
           <div className="relative my-4 flex flex-col items-center justify-center">
-            <img
-              src={avatarSrc}
-              alt={
+            <canvas
+              ref={avatarCanvasRef}
+              width={208}
+              height={288}
+              role="img"
+              aria-label={
                 blown
                   ? `${giftConfig.recipientName} tersenyum setelah meniup lilin`
                   : `${giftConfig.recipientName} memejamkan mata membuat harapan`
               }
-              width={320}
-              height={440}
               className="-mb-2 h-32 w-[92px] sm:h-36 sm:w-[104px] object-contain drop-shadow-[0_4px_10px_rgba(0,0,0,0.45)]"
             />
             <svg

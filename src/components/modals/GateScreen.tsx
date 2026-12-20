@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { initAudio, sfx } from '../../audio/sfx';
 import { giftConfig } from '../../config/giftConfig';
 import { enterVisitorMode, submitGatePin, type GateRole } from '../../lib/activityClient';
+import { useGame } from '../../state/gameStore';
 import { HeartPixelIcon } from './PixelIcons';
 
 interface GateScreenProps {
@@ -11,6 +12,13 @@ interface GateScreenProps {
 const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'C', '0', '⌫'];
 
 export function GateScreen({ onUnlocked }: GateScreenProps) {
+  const playerOutfit = useGame((s) => s.playerOutfit);
+  const decaPortraitSrc =
+    playerOutfit === 'pink'
+      ? '/sprites/portraits/deca-pink.png'
+      : playerOutfit === 'ivory'
+        ? '/sprites/portraits/deca-ivory.png'
+        : '/sprites/portraits/deca.png';
   const [pin, setPin] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -97,7 +105,7 @@ export function GateScreen({ onUnlocked }: GateScreenProps) {
 
         <div className="mx-auto mb-3 flex h-20 w-20 items-center justify-center rounded-[3px] border-[2.5px] border-ink bg-parchment-deep p-1.5 shadow-[2px_2px_0_#2b2118]">
           <img
-            src="/sprites/portraits/deca.png"
+            src={decaPortraitSrc}
             alt={giftConfig.recipientName}
             width={72}
             height={72}

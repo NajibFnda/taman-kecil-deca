@@ -11,9 +11,18 @@ const OUTFIT_OPTIONS: {
   nandaUrl: string;
 }[] = [
   {
+    id: 'pink',
+    name: 'Sakura Pink',
+    desc: 'Outfit utama sakura pink pastel serasi bertiga dengan taman bunga pink!',
+    swatch: '#e8a8c7',
+    decaUrl: '/sprites/poses/deca-pink-sit.png',
+    nacaUrl: '/sprites/poses/naca-pink-sit.png',
+    nandaUrl: '/sprites/poses/nanda-pink-sit.png',
+  },
+  {
     id: 'default',
     name: 'Sage & Krem',
-    desc: 'Outfit utama serasi sage lembut & krem hangat untuk Deca, Naca, dan Nanda.',
+    desc: 'Nuansa sage lembut & krem hangat serasi untuk Deca, Naca, dan Nanda.',
     swatch: '#9cb59f',
     decaUrl: '/sprites/poses/deca-sit.png',
     nacaUrl: '/sprites/poses/naca-sit.png',
@@ -27,15 +36,6 @@ const OUTFIT_OPTIONS: {
     decaUrl: '/sprites/poses/deca-ivory-sit.png',
     nacaUrl: '/sprites/poses/naca-ivory-sit.png',
     nandaUrl: '/sprites/poses/nanda-ivory-sit.png',
-  },
-  {
-    id: 'pink',
-    name: 'Sakura Pink',
-    desc: 'Nuansa sakura pink pastel serasi bertiga dengan taman bunga pink!',
-    swatch: '#e8a8c7',
-    decaUrl: '/sprites/poses/deca-pink-sit.png',
-    nacaUrl: '/sprites/poses/naca-pink-sit.png',
-    nandaUrl: '/sprites/poses/nanda-pink-sit.png',
   },
 ];
 

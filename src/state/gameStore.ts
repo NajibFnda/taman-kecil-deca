@@ -241,7 +241,7 @@ const initialProgress: Progress = {
   childFollowing: false,
   timeOfDay: 'day',
   weather: 'clear',
-  playerOutfit: 'default',
+  playerOutfit: 'pink',
   wearCrown: false,
   cakeDesign: DEFAULT_CAKE,
   savedStrips: [],
@@ -1190,7 +1190,14 @@ export const useGame = create<GameState>()(
     }),
     {
       name: 'taman-kecil-progress',
-      version: 1,
+      version: 2,
+      migrate: (persisted, version) => {
+        const state = (persisted ?? {}) as Partial<Progress>;
+        if (version < 2 && (!state.playerOutfit || state.playerOutfit === 'default')) {
+          return { ...state, playerOutfit: 'pink' };
+        }
+        return state;
+      },
       partialize: (s) => ({
         step: s.step,
         hasKey: s.hasKey,

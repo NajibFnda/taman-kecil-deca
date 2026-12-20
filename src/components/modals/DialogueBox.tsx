@@ -7,6 +7,7 @@ import { useGame } from '../../state/gameStore';
 export function DialogueBox() {
   const dialogue = useGame((s) => s.dialogue);
   const setDialogue = useGame((s) => s.setDialogue);
+  const playerOutfit = useGame((s) => s.playerOutfit);
 
   const [lineIdx, setLineIdx] = useState(0);
   const [shown, setShown] = useState(0);
@@ -19,12 +20,17 @@ export function DialogueBox() {
   const portraitSrc = useMemo(() => {
     if (!dialogue) return '';
     const p = dialogue.portrait;
+    if (p === 'player' || p === 'partner' || p === 'child') {
+      const base = p === 'player' ? 'deca' : p === 'partner' ? 'nanda' : 'naca';
+      if (playerOutfit === 'pink') return `/sprites/portraits/${base}-pink.png`;
+      if (playerOutfit === 'ivory') return `/sprites/portraits/${base}-ivory.png`;
+    }
     const customUrl = giftConfig.characters.portraits?.[p];
     if (customUrl) return customUrl;
     if (p === 'cat' || p === 'child' || p === 'asep' || p === 'ucup') return '';
     const pal = giftConfig.characters[p];
     return portraitDataUrl(pal, 6, 'smile');
-  }, [dialogue]);
+  }, [dialogue, playerOutfit]);
 
   useEffect(() => {
     setLineIdx(0);

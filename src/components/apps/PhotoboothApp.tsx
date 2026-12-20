@@ -40,9 +40,9 @@ const PINK_FALLBACK_PALETTE: CharacterPalette = {
 };
 
 const OUTFIT_OPTIONS: { id: OutfitId; label: string; shortLabel: string; swatch: string; palette: CharacterPalette }[] = [
-  { id: 'default', label: 'Sage & Krem (Utama)', shortLabel: 'Sage', swatch: '#9cb59f', palette: giftConfig.characters.player },
+  { id: 'pink', label: 'Sakura Pink (Utama)', shortLabel: 'Sakura Pink', swatch: '#e8a8c7', palette: PINK_FALLBACK_PALETTE },
+  { id: 'default', label: 'Sage & Krem', shortLabel: 'Sage', swatch: '#9cb59f', palette: giftConfig.characters.player },
   { id: 'ivory', label: 'Serba Putih Gading', shortLabel: 'Putih Gading', swatch: '#f3ede2', palette: giftConfig.characters.playerAlt },
-  { id: 'pink', label: 'Sakura Pink', shortLabel: 'Sakura Pink', swatch: '#e8a8c7', palette: PINK_FALLBACK_PALETTE },
 ];
 
 const BG_OPTIONS: { id: BgTheme; label: string }[] = [
